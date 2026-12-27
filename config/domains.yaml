@@ -1,0 +1,116 @@
+# Mathematical domains known to TheoSeeker.
+# Module 0 of the methodology: the domain is a first-class input that conditions
+# every other module (which concepts are recognized, which proof techniques are
+# admissible, which generalizations make sense).
+
+domains:
+  real_analysis:
+    name: Real Analysis
+    description: >-
+      Convergence, limits, continuity, compactness and the structure of the real
+      line and metric spaces.
+    concepts:
+      - sequence
+      - subsequence
+      - convergence
+      - limit
+      - Cauchy sequence
+      - completeness
+      - continuity
+      - uniform continuity
+      - compactness
+      - sequential compactness
+      - open cover
+      - total boundedness
+      - nested intervals
+      - metric space
+      - bounded set
+    typical_proof_techniques:
+      - nested interval argument
+      - epsilon-delta reasoning
+      - proof by contradiction
+      - diagonal subsequence extraction
+
+  abstract_algebra:
+    name: Abstract Algebra
+    description: >-
+      Groups, rings, fields, homomorphisms, quotient structures and their
+      fundamental theorems.
+    concepts:
+      - group
+      - subgroup
+      - normal subgroup
+      - coset
+      - quotient group
+      - homomorphism
+      - isomorphism
+      - ring
+      - ideal
+      - field
+    typical_proof_techniques:
+      - coset counting
+      - quotient construction
+      - universal property chasing
+
+  number_theory:
+    name: Number Theory
+    description: Divisibility, primes, congruences, and arithmetic identities.
+    concepts:
+      - divisibility
+      - prime number
+      - congruence
+      - modular arithmetic
+      - arithmetic function
+      - coprimality
+      - telescoping sum
+      - mathematical induction
+    typical_proof_techniques:
+      - induction
+      - telescoping
+      - modular reduction
+      - descent
+
+  topology:
+    name: Topology
+    description: Open sets, covers, separation, and compactness beyond metric spaces.
+    concepts:
+      - open set
+      - closed set
+      - open cover
+      - finite subcover
+      - Hausdorff space
+      - compact space
+      - connectedness
+      - basis
+    typical_proof_techniques:
+      - cover manipulation
+      - point-set chasing
+
+  combinatorics:
+    name: Combinatorics
+    description: Counting, bijections, double counting, and finite structures.
+    concepts:
+      - bijection
+      - double counting
+      - binomial coefficient
+      - pigeonhole principle
+      - recurrence
+      - generating function
+    typical_proof_techniques:
+      - bijection construction
+      - double counting
+      - induction on structure
+
+  differential_geometry:
+    name: Differential Geometry
+    description: Curves, surfaces, manifolds, and their local invariants.
+    concepts:
+      - manifold
+      - tangent space
+      - differential form
+      - metric tensor
+      - geodesic
+      - curvature
+    typical_proof_techniques:
+      - local coordinates
+      - partition of unity

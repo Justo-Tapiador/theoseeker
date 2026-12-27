@@ -1,0 +1,225 @@
+# TheoSeeker model catalog.
+#
+# The catalog powers the Settings page model picker. It is a curated snapshot
+# of public model listings (December 2026); it is NOT exhaustive of every
+# provider offering, and it never blocks custom entries: the form always
+# allows typing any model ID and any base URL.
+#
+# Families define:
+#   label       - display name in the UI
+#   protocol    - default wire protocol: openai | anthropic
+#   base_url    - default base URL (editable in the UI and via environment)
+#   env_key     - environment variable holding the API key
+#   base_env    - optional environment variable overriding the base URL
+#   models      - known model IDs: id, display name, optional status
+#
+# 'status' is informational only (shown as a hint): current | preview |
+# legacy | restricted. Users should verify availability against their own
+# plan with the "Test connection" button or the provider's /v1/models endpoint.
+
+families:
+  mock:
+    label: Mock (offline)
+    protocol: openai
+    base_url: ""
+    env_key: ""
+    models:
+      - id: mock
+        name: MockLLM (deterministic, offline)
+        status: current
+
+  deepseek:
+    label: DeepSeek
+    protocol: openai
+    base_url: https://api.deepseek.com
+    base_env: DEEPSEEK_API_BASE
+    env_key: DEEPSEEK_API_KEY
+    anthropic_base_url: https://api.deepseek.com/anthropic
+    models:
+      # Models available on the maintainer's plan (2026-12)
+      - id: deepseek-flash
+        name: DeepSeek-V4.1-Flash
+        status: current
+      - id: deepseek-v4-pro
+        name: DeepSeek-V4-Pro
+        status: current
+      # Generally listed DeepSeek endpoints
+      - id: deepseek-chat
+        name: DeepSeek Chat
+        status: current
+      - id: deepseek-reasoner
+        name: DeepSeek Reasoner
+        status: current
+
+  openai:
+    label: OpenAI
+    protocol: openai
+    base_url: https://api.openai.com/v1
+    base_env: OPENAI_API_BASE
+    env_key: OPENAI_API_KEY
+    models:
+      - id: gpt-6.3-astra
+        name: GPT-6.3 Astra (flagship)
+        status: current
+      - id: gpt-6.2-sol
+        name: GPT-6.2 Sol
+        status: current
+      - id: gpt-6.1-terra
+        name: GPT-6.1 Terra
+        status: current
+      - id: gpt-6-luna
+        name: GPT-6 Luna (cost-sensitive)
+        status: current
+      - id: gpt-6.2-astra
+        name: GPT-6.2 Astra
+        status: current
+      - id: gpt-6-astra
+        name: GPT-6 Astra
+        status: current
+      - id: gpt-6.1-sol
+        name: GPT-6.1 Sol
+        status: current
+      - id: gpt-5.1
+        name: GPT-5.1 (retires 2027-04)
+        status: legacy
+      - id: gpt-oss-120b
+        name: GPT-OSS 120B (Apache 2.0)
+        status: current
+      - id: gpt-oss-20b
+        name: GPT-OSS 20B (Apache 2.0)
+        status: current
+
+  anthropic:
+    label: Anthropic (Claude)
+    protocol: anthropic
+    base_url: https://api.anthropic.com
+    base_env: ANTHROPIC_BASE_URL
+    env_key: ANTHROPIC_API_KEY
+    models:
+      - id: claude-opus-5-6
+        name: Claude Opus 5.6
+        status: current
+      - id: claude-sonnet-5-6
+        name: Claude Sonnet 5.6
+        status: current
+      - id: claude-haiku-5-5
+        name: Claude Haiku 5.5
+        status: current
+      - id: claude-opus-5-5
+        name: Claude Opus 5.5
+        status: legacy
+      - id: claude-sonnet-5-5
+        name: Claude Sonnet 5.5
+        status: legacy
+      - id: claude-haiku-4-5
+        name: Claude Haiku 4.5 (alias)
+        status: legacy
+      - id: claude-opus-4-6
+        name: Claude Opus 4.6
+        status: legacy
+      - id: claude-sonnet-4-6
+        name: Claude Sonnet 4.6
+        status: legacy
+
+  google:
+    label: Google (Gemini)
+    protocol: openai
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    base_env: GEMINI_API_BASE
+    env_key: GEMINI_API_KEY
+    models:
+      - id: gemini-4-carbon
+        name: Gemini 4 Carbon (flagship reasoning)
+        status: current
+      - id: gemini-4-neon
+        name: Gemini 4 Neon (frontier, fast)
+        status: current
+      - id: gemini-helium
+        name: Gemini Helium (speed/efficiency)
+        status: current
+      - id: gemini-3.8-flash
+        name: Gemini 3.8 Flash
+        status: current
+      - id: gemini-3.6-flash
+        name: Gemini 3.6 Flash
+        status: current
+      - id: gemini-3.5-flash-lite
+        name: Gemini 3.5 Flash-Lite
+        status: current
+
+  xai:
+    label: xAI (Grok)
+    protocol: openai
+    base_url: https://api.x.ai/v1
+    base_env: XAI_API_BASE
+    env_key: XAI_API_KEY
+    models:
+      - id: grok-4.7
+        name: Grok 4.7 (flagship)
+        status: current
+      - id: grok-4.6
+        name: Grok 4.6
+        status: current
+      - id: grok-4.5
+        name: Grok 4.5
+        status: current
+      - id: grok-4.3
+        name: Grok 4.3 (reasoning-first)
+        status: current
+
+  mistral:
+    label: Mistral AI
+    protocol: openai
+    base_url: https://api.mistral.ai/v1
+    base_env: MISTRAL_API_BASE
+    env_key: MISTRAL_API_KEY
+    models:
+      - id: mistral-large-latest
+        name: Mistral Large (latest)
+        status: current
+      - id: mistral-medium-latest
+        name: Mistral Medium (latest)
+        status: current
+      - id: mistral-small-latest
+        name: Mistral Small (latest)
+        status: current
+      - id: magistral-medium-latest
+        name: Magistral Medium (reasoning)
+        status: current
+      - id: devstral-medium-latest
+        name: Devstral Medium (coding agent)
+        status: current
+      - id: codestral-latest
+        name: Codestral (code)
+        status: current
+      - id: ministral-8b-latest
+        name: Ministral 8B (edge)
+        status: current
+
+  qwen:
+    label: Alibaba (Qwen)
+    protocol: openai
+    base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    base_env: QWEN_API_BASE
+    env_key: QWEN_API_KEY
+    models:
+      - id: qwen-max
+        name: Qwen Max
+        status: current
+      - id: qwen-plus
+        name: Qwen Plus
+        status: current
+      - id: qwen-turbo
+        name: Qwen Turbo
+        status: current
+      - id: qwen3-coder-plus
+        name: Qwen3 Coder Plus
+        status: current
+
+  custom:
+    label: Custom / other (any OpenAI- or Anthropic-compatible endpoint)
+    protocol: openai
+    base_url: ""
+    base_env: ""
+    env_key: CUSTOM_API_KEY
+    models: []

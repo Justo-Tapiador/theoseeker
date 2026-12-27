@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ experiment.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>{{ experiment.name }}</h1>
+        <p class="subtitle">
+            project: <a class="link" href="/projects/{{ project.id }}">{{ project.name }}</a>
+            · mode <span class="chip">{{ experiment.autonomy_mode }}</span>
+            · max generations {{ experiment.max_generations }}
+        </p>
+    </div>
+    <form method="post" action="/experiments/{{ experiment.id }}/tasks/new" class="inline-form">
+        <button class="btn btn-primary" type="submit">+ New task</button>
+    </form>
+</div>
+
+{% if experiment.description %}
+<p class="muted">{{ experiment.description }}</p>
+{% endif %}
+
+<section class="panel">
+    <h2>Tasks</h2>
+    {% if tasks %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Task</th><th>Status</th><th>Stage</th><th>Generation</th><th>Progress</th><th></th></tr></thead>
+            <tbody>
+                {% for t in tasks %}
+                <tr>
+                    <td><a class="link mono" href="/tasks/{{ t.id }}">{{ t.id }}</a></td>
+                    <td>
+                        <span class="status status-{{ t.status.lower() }}">{{ t.status }}</span>
+                        {% if t.alive %}<span class="pulse" title="running in this process"></span>{% endif %}
+                    </td>
+                    <td>{{ t.current_stage or '—' }}</td>
+                    <td>{{ t.generation }}</td>
+                    <td>
+                        <div class="progress"><div class="progress-bar" style="width: {{ (t.progress * 100)|round }}%"></div></div>
+                        <span class="muted small">{{ (t.progress * 100)|round }}%</span>
+                    </td>
+                    <td><a class="btn btn-small" href="/tasks/{{ t.id }}">Monitor</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty">No tasks yet. A task is one execution of this experiment — it can be paused, resumed and guided.</p>
+    {% endif %}
+</section>
+{% endblock %}

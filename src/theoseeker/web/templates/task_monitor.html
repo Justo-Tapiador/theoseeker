@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Task {{ task.id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Task monitor</h1>
+        <p class="subtitle mono">
+            {{ task.id }} · experiment <a class="link" href="/experiments/{{ experiment.id }}">{{ experiment.name }}</a>
+            {% if project %} · project <a class="link" href="/projects/{{ project.id }}">{{ project.name }}</a>{% endif %}
+        </p>
+    </div>
+    <div class="task-controls">
+        {% if task.status in ['CREATED', 'QUEUED'] %}
+        <form method="post" action="/tasks/{{ task.id }}/start" class="inline-form"><button class="btn btn-primary">Start</button></form>
+        {% endif %}
+        {% if task.status == 'RUNNING' %}
+        <form method="post" action="/tasks/{{ task.id }}/pause" class="inline-form"><button class="btn">Pause</button></form>
+        {% endif %}
+        {% if task.status == 'PAUSED' %}
+        <form method="post" action="/tasks/{{ task.id }}/resume" class="inline-form"><button class="btn btn-primary">Resume</button></form>
+        {% endif %}
+        {% if task.status in ['RUNNING', 'PAUSED', 'PAUSE_REQUESTED', 'CREATED', 'QUEUED'] %}
+        <form method="post" action="/tasks/{{ task.id }}/cancel" class="inline-form"
+              onsubmit="return confirm('Cancel this task? Partial results already stored are preserved.')">
+            <button class="btn btn-danger">Stop</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="stat-grid stat-grid-4">
+    <div class="stat-card">
+        <div class="stat-value status-{{ task.status.lower() }}" style="font-size:1.1rem">{{ task.status }}</div>
+        <div class="stat-label">Status</div>
+    </div>
+    <div class="stat-card"><div class="stat-value">{{ task.generation }}</div><div class="stat-label">Generation</div></div>
+    <div class="stat-card">
+        <div class="stat-value">{{ (task.progress * 100)|round }}%</div>
+        <div class="stat-label">Progress</div>
+    </div>
+    <div class="stat-card"><div class="stat-value" style="font-size:1rem">{{ task.current_stage or '—' }}</div><div class="stat-label">Stage</div></div>
+</div>
+
+{% if task.error %}
+<section class="panel panel-error">
+    <h2>Error</h2>
+    <pre class="mono">{{ task.error }}</pre>
+</section>
+{% endif %}
+
+<div class="two-col">
+    <section class="panel">
+        <h2>Activity log</h2>
+        <p class="hint">AI activity, mathematical steps and validation results, newest last. Auto-refreshes every 3&nbsp;seconds while the task is active.</p>
+        <ul class="event-list event-list-scroll" id="event-list">
+            {% for e in events %}
+            <li>
+                <span class="event-kind kind-{{ e.kind }}">{{ e.kind }}</span>
+                <span class="event-msg">{{ e.message }}</span>
+            </li>
+            {% else %}
+            <li class="empty">No events yet.</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="panel">
+        <h2>Steer this investigation</h2>
+        <p class="hint">Your instructions are injected into the next generation of the experiment. Example: <em>“Don't generalize to topological spaces yet; first weaken the hypotheses within metric spaces.”</em></p>
+        <form method="post" action="/tasks/{{ task.id }}/guide" class="guide-form">
+            <textarea name="instruction" rows="3" required
+                      placeholder="e.g. Prioritize the relation between sequential compactness, open covers and total boundedness."></textarea>
+            <button class="btn btn-primary" type="submit">Send instruction</button>
+        </form>
+        <h3>Lifecycle</h3>
+        <p class="muted small">
+            Pause and stop are <strong>cooperative</strong>: the worker finishes the current mathematical
+            operation, persists everything, and only then stops. Nothing is lost.
+        </p>
+    </section>
+</div>
+
+<script>
+  const taskId = "{{ task.id }}";
+  const activeStates = ["CREATED", "QUEUED", "RUNNING", "PAUSE_REQUESTED", "PAUSED"];
+  let pollTimer = null;
+
+  async function refresh() {
+    try {
+      const [stateRes, eventsRes] = await Promise.all([
+        fetch(`/api/tasks/${taskId}`),
+        fetch(`/api/tasks/${taskId}/events?limit=100`),
+      ]);
+      if (!stateRes.ok || !eventsRes.ok) return;
+      const state = await stateRes.json();
+      const events = await eventsRes.json();
+      const list = document.getElementById("event-list");
+      if (list && events.length !== list.children.length) {
+        list.innerHTML = events.map(e =>
+          `<li><span class="event-kind kind-${e.kind}">${e.kind}</span>` +
+          `<span class="event-msg"></span></li>`
+        ).join("");
+        const items = list.querySelectorAll("li .event-msg");
+        events.forEach((e, i) => { if (items[i]) items[i].textContent = e.message; });
+      }
+      if (!activeStates.includes(state.status)) {
+        // finished: reload once to update controls
+        if (document.body.dataset.polling === "1") {
+          document.body.dataset.polling = "0";
+          window.location.reload();
+        }
+        if (pollTimer) clearInterval(pollTimer);
+      }
+    } catch (err) { /* transient network hiccup: keep polling */ }
+  }
+
+  if (activeStates.includes("{{ task.status }}")) {
+    document.body.dataset.polling = "1";
+    pollTimer = setInterval(refresh, 3000);
+  }
+</script>
+{% endblock %}

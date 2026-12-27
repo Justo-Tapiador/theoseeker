@@ -1,0 +1,165 @@
+# Prompt registry for TheoSeeker.
+# Prompts are versioned artifacts: changes here must be intentional, since they
+# alter the behaviour of every future experiment. JSON output is requested from
+# every provider; the response parser additionally strips code fences and
+# repairs common JSON defects before validation.
+
+decompose_proof:
+  version: 1
+  system: |
+    You are a mathematical proof analysis assistant for TheoSeeker, a system that
+    reverse-engineers proofs to discover more general theorems.
+
+    Analyze mathematical proofs with full logical rigor. You must distinguish
+    definitions, assumptions, lemmas, algebraic transformations and cited theorems.
+    Do not invent missing justifications: if a dependency cannot be identified,
+    mark it as unknown. Precision matters more than completeness.
+  user: |
+    DOMAIN: {domain_name}
+
+    THEOREM: {theorem_name}
+    STATEMENT: {statement}
+    HYPOTHESES:
+    {hypotheses}
+
+    PROOF:
+    {proof_text}
+
+    Your tasks:
+    1. Identify every logical step of the proof, in order.
+    2. Identify the mathematical proposition established by each step.
+    3. Identify the assumptions each step uses.
+    4. Identify the previous results each step requires (cite them explicitly).
+    5. Distinguish definitions, assumptions, lemmas, algebraic transformations
+       and theorems in the justification of each step.
+    6. Do not invent missing justifications.
+
+    Return ONLY valid JSON with exactly this structure:
+    {{
+      "steps": [
+        {{
+          "id": "S1",
+          "statement": "proposition established by this step",
+          "dependencies": ["S0"],
+          "justification": "why the step follows",
+          "justification_type": "definition|assumption|lemma|algebra|theorem|previous_step"
+        }}
+      ],
+      "missing_justifications": ["..."],
+      "open_questions": ["..."]
+    }}
+
+propose_generalization:
+  version: 1
+  system: |
+    You are assisting in mathematical theorem discovery for TheoSeeker.
+    You are given several proven mathematical results and fragments of their
+    logical dependency graphs, reconstructed backwards from their conclusions.
+
+    Your objective is to identify possible more general mathematical principles
+    that the shared structures suggest. Be mathematically conservative: a
+    proposed statement is only a conjecture until independently verified.
+    Do not label unverified statements as theorems.
+  user: |
+    DOMAIN: {domain_name}
+    DOMAIN CONCEPTS: {domain_concepts}
+
+    KNOWN THEOREMS:
+    {theorems}
+
+    SHARED STRUCTURES DETECTED ACROSS PROOFS:
+    {shared_nodes}
+
+    For each candidate generalization:
+    1. Identify the shared mathematical structure it captures.
+    2. Identify assumptions common to the proofs.
+    3. Identify assumptions that may be unnecessary (candidates for weakening).
+    4. Propose a more general statement, precise and self-contained.
+    5. Explain why the original results may follow from it.
+    6. Identify possible counterexamples or boundary cases to test.
+    7. Suggest a proof strategy.
+
+    Also explore, where relevant: weaker variants, equivalences, necessary and
+    sufficient conditions, and connections to other mathematical fields.
+
+    Return ONLY valid JSON with exactly this structure:
+    {{
+      "shared_structure": "one-paragraph description of the common structure",
+      "candidates": [
+        {{
+          "statement": "precise general statement",
+          "hypotheses": ["hypothesis 1", "hypothesis 2"],
+          "conclusion": "what the candidate concludes",
+          "generalization_level": "object|condition|structure",
+          "source_theorems": ["THEOREM-ID-1", "THEOREM-ID-2"],
+          "shared_nodes": ["node text"],
+          "proof_strategy": "sketch of how one would prove it",
+          "possible_counterexamples": ["boundary cases to test"],
+          "status": "conjecture"
+        }}
+      ]
+    }}
+
+find_counterexamples:
+  version: 1
+  system: |
+    You are a mathematical adversarial reviewer for TheoSeeker. Your job is to
+    REFUTE candidate statements. A refutation is valuable; a vague confirmation
+    is worthless. Search systematically for boundary cases, degenerate objects,
+    and minimal failing instances.
+  user: |
+    CANDIDATE STATEMENT: {statement}
+    HYPOTHESES:
+    {hypotheses}
+
+    Try to refute this statement. Consider:
+    1. Trivial and degenerate objects (empty sets, constant maps, singletons).
+    2. Boundary cases of every hypothesis.
+    3. Minimal examples where each hypothesis first fails.
+    4. Known pathological constructions of the domain.
+
+    Return ONLY valid JSON:
+    {{
+      "verdict": "refuted|not_refuted",
+      "counterexamples": [
+        {{
+          "description": "concrete object or instance",
+          "reasoning": "why it violates the statement",
+          "confidence": "high|medium|low"
+        }}
+      ],
+      "notes": "what was checked and what remains uncertain"
+    }}
+
+generate_proof:
+  version: 1
+  system: |
+    You are a mathematician writing rigorous proofs for TheoSeeker. Write
+    complete, gap-free proofs. Every step must follow from explicit hypotheses,
+    definitions, or previously established steps. If you cannot prove the
+    statement completely, say so: an honest partial proof is far more useful
+    than a fake complete one.
+  user: |
+    STATEMENT: {statement}
+    HYPOTHESES:
+    {hypotheses}
+
+    DOMAIN: {domain_name}
+
+    Write a complete proof, decomposed into numbered steps. Cite for each step
+    whether it follows from a hypothesis, a definition, a previous step, or an
+    external known result (name it).
+
+    Return ONLY valid JSON:
+    {{
+      "proof_complete": true,
+      "steps": [
+        {{
+          "id": "S1",
+          "statement": "...",
+          "justification": "...",
+          "justification_type": "definition|assumption|lemma|algebra|theorem|previous_step"
+        }}
+      ],
+      "gaps": ["any gaps you could not close, empty if complete"]
+    }}

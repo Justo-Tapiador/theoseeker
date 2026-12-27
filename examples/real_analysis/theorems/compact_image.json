@@ -1,0 +1,13 @@
+{
+  "name": "Continuous Image of a Compact Space is Compact",
+  "domain": "real_analysis",
+  "statement": "If f: X -> Y is continuous and X is a compact metric space, then f(X) is compact.",
+  "hypotheses": [
+    "X is a compact metric space",
+    "f: X -> Y is continuous"
+  ],
+  "conclusion": "f(X) is a compact subset of Y.",
+  "status": "known",
+  "generation": 0,
+  "sources": []
+}

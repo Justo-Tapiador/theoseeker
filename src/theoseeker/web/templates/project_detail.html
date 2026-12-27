@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>{{ project.name }}</h1>
+        <p class="subtitle">
+            <span class="chip">{{ project.domain }}</span>
+            {% if project.subdomain %}<span class="chip">{{ project.subdomain }}</span>{% endif %}
+            · library <code>{{ project.input_dir }}</code>
+        </p>
+    </div>
+    <form method="post" action="/projects/{{ project.id }}/delete" class="inline-form"
+          onsubmit="return confirm('Delete this project and all its experiments? Discoveries stored in the global knowledge base are preserved.')">
+        <button class="btn btn-danger" type="submit">Delete project</button>
+    </form>
+</div>
+
+{% if project.description %}
+<p class="muted">{{ project.description }}</p>
+{% endif %}
+
+<div class="stat-grid stat-grid-4">
+    <div class="stat-card"><div class="stat-value">{{ experiments|length }}</div><div class="stat-label">Experiments</div></div>
+    <div class="stat-card"><div class="stat-value">{{ theorems|length }}</div><div class="stat-label">Theorems in store</div></div>
+    <div class="stat-card"><div class="stat-value">{{ discoveries|length }}</div><div class="stat-label">Discovery records</div></div>
+    <div class="stat-card"><div class="stat-value">{{ project.config.get('max_generations', '—') }}</div><div class="stat-label">Max generations</div></div>
+</div>
+
+<section class="panel">
+    <h2>Experiments</h2>
+    {% if experiments %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr><th>Experiment</th><th>Mode</th><th>Generations</th><th>Tasks</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for e in experiments %}
+                <tr>
+                    <td><a class="link" href="/experiments/{{ e.id }}">{{ e.name }}</a></td>
+                    <td><span class="chip">{{ e.autonomy_mode }}</span></td>
+                    <td>{{ e.max_generations }}</td>
+                    <td>{{ e.tasks }}</td>
+                    <td><a class="btn btn-small" href="/experiments/{{ e.id }}">Open</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty">No experiments yet in this project.</p>
+    {% endif %}
+
+    <details class="new-experiment">
+        <summary>+ New experiment</summary>
+        <form method="post" action="/projects/{{ project.id }}/experiments/new" class="form-inline">
+            <input name="name" required placeholder="e.g. Generalize Heine-Cantor" maxlength="200">
+            <input name="description" placeholder="one-line description (optional)">
+            <input name="max_generations" type="number" min="1" max="10" value="{{ project.config.get('max_generations', 1) }}" title="generations">
+            <select name="autonomy_mode">
+                <option value="automatic">automatic</option>
+                <option value="supervised" selected>supervised</option>
+                <option value="exploratory">exploratory</option>
+                <option value="guided">guided</option>
+            </select>
+            <button class="btn btn-primary" type="submit">Create experiment</button>
+        </form>
+    </details>
+</section>
+
+<section class="panel">
+    <h2>Discovery ledger</h2>
+    {% if discoveries %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Gen</th><th>Kind</th><th>Title</th><th>When</th></tr></thead>
+            <tbody>
+                {% for d in discoveries %}
+                <tr>
+                    <td>{{ d.generation }}</td>
+                    <td><span class="chip chip-{{ d.kind }}">{{ d.kind }}</span></td>
+                    <td><a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:90] }}</a></td>
+                    <td class="muted">{{ d.created_at[:16].replace('T', ' ') if d.created_at else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty">Nothing discovered yet — run an experiment task.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Theorems stored for this project</h2>
+    {% if theorems %}
+    <ul class="theorem-list">
+        {% for t in theorems %}
+        <li>
+            <span class="chip chip-{{ t.status.value }}">{{ t.status.value }}</span>
+            <strong>{{ t.name }}</strong>
+            <span class="muted">— {{ t.statement }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Theorems appear here after the first task decomposes the library.</p>
+    {% endif %}
+</section>
+{% endblock %}

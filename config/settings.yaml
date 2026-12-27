@@ -1,0 +1,59 @@
+# TheoSeeker global settings.
+# Values here can be overridden per project (web UI) or by environment variables.
+
+llm:
+  family: mock             # deepseek | openai | anthropic | google | xai | mistral | qwen | custom | mock
+  protocol: ""             # empty = family native dialect; openai or anthropic to force
+  model: ""                # empty = first catalog model of the family (or type your own in the UI)
+  base_url: ""             # empty = family default (see config/models.yaml)
+  temperature: 1.0
+  max_tokens: 8192
+  request_timeout_seconds: 120
+  max_retries: 3
+
+  # Per-family base URLs set via environment land here (see .env.example).
+  family_bases: {}
+
+  # Legacy blocks (kept for older .env files; the Settings page writes the
+  # new-style fields above):
+  deepseek:
+    base_url: https://api.deepseek.com
+    model: deepseek-chat
+
+  generic:
+    base_url: http://127.0.0.1:11434/v1
+    model: local-model
+
+discovery:
+  max_generations: 3
+  max_candidates_per_generation: 8
+  api_budget_calls: 500
+  api_budget_tokens: 4000000
+  autonomy_mode: supervised   # automatic | supervised | exploratory | guided
+  require_approval_for:       # stages requiring human approval in supervised mode
+    - generalization
+    - new_generation
+
+validation:
+  symbolic: true
+  numerical: true
+  numerical_cases: 64
+  lean: false                 # requires local Lean 4 + Mathlib installation
+  lean_timeout_seconds: 600
+
+graph:
+  semantic_matching: true      # canonicalize formulas with SymPy before comparing nodes
+
+storage:
+  database_url: sqlite:///data/theoseeker.db
+
+reporting:
+  output_dir: data/experiments
+  formats: [markdown, json]
+
+web:
+  host: 127.0.0.1             # localhost only, on purpose
+  port: 8000
+
+logging:
+  level: INFO

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Discoveries{% endblock %}
+{% block content %}
+<h1>Discoveries</h1>
+<p class="subtitle">Everything TheoSeeker has produced: shared structures, conjectures, refuted candidates and validated theorems, with full provenance.</p>
+
+<section class="panel">
+    <h2>Validated theorems <span class="count">{{ theorems|length }}</span></h2>
+    {% if theorems %}
+    <ul class="discovery-list">
+        {% for d in theorems %}
+        <li>
+            <span class="chip chip-theorem">theorem</span>
+            <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
+            <span class="muted small">· gen {{ d.generation }} · {{ d.project_name }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">No validated theorems yet.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Conjectures <span class="count">{{ conjectures|length }}</span></h2>
+    {% if conjectures %}
+    <ul class="discovery-list">
+        {% for d in conjectures %}
+        <li>
+            <span class="chip chip-conjecture">conjecture</span>
+            <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
+            <span class="muted small">· gen {{ d.generation }} · {{ d.project_name }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">No open conjectures. Candidates that fail validation become refutations; candidates that pass become theorems.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Refuted candidates <span class="count">{{ refuted|length }}</span></h2>
+    {% if refuted %}
+    <ul class="discovery-list">
+        {% for d in refuted %}
+        <li>
+            <span class="chip chip-refuted">refuted</span>
+            <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
+            <span class="muted small">· gen {{ d.generation }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Nothing refuted so far.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Shared structures detected <span class="count">{{ shared_nodes|length }}</span></h2>
+    {% if shared_nodes %}
+    <ul class="discovery-list">
+        {% for d in shared_nodes %}
+        <li>
+            <span class="chip chip-shared_node">node</span>
+            <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
+            <span class="muted small">· gen {{ d.generation }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Convergence nodes appear here after an experiment compares proof graphs.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Generalization candidates <span class="count">{{ candidates|length }}</span></h2>
+    {% if candidates %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Candidate</th><th>Level</th><th>Status</th><th>Project</th></tr></thead>
+            <tbody>
+                {% for c in candidates %}
+                <tr>
+                    <td>{{ c.statement[:100] }}</td>
+                    <td><span class="chip">{{ c.generalization_level }}</span></td>
+                    <td><span class="status status-{{ c.validation_status }}">{{ c.validation_status }}</span></td>
+                    <td class="muted">{{ c.project_name }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty">No candidates stored yet.</p>
+    {% endif %}
+</section>
+{% endblock %}

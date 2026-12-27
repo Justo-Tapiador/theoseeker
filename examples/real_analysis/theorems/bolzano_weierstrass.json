@@ -1,0 +1,13 @@
+{
+  "name": "Bolzano-Weierstrass Theorem",
+  "domain": "real_analysis",
+  "statement": "Every bounded sequence of real numbers has a convergent subsequence.",
+  "hypotheses": [
+    "(x_n) is a sequence of real numbers",
+    "(x_n) is bounded"
+  ],
+  "conclusion": "There exists a subsequence (x_{n_k}) that converges to some x in R.",
+  "status": "known",
+  "generation": 0,
+  "sources": []
+}

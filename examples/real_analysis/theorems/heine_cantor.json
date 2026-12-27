@@ -1,0 +1,13 @@
+{
+  "name": "Heine-Cantor Theorem",
+  "domain": "real_analysis",
+  "statement": "Every continuous function from a compact metric space to a metric space is uniformly continuous.",
+  "hypotheses": [
+    "(K, d_K) is a compact metric space",
+    "f: K -> Y is continuous"
+  ],
+  "conclusion": "f is uniformly continuous on K.",
+  "status": "known",
+  "generation": 0,
+  "sources": []
+}

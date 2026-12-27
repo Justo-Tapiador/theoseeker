@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<p class="subtitle">Global configuration. Project settings may override these per project.</p>
+
+<section class="panel">
+    <h2>Reasoning engine</h2>
+    <p class="hint">
+        Current: <strong>{{ provider_name }}</strong>
+        {% if provider_ready %}<span class="status status-running">ready</span>
+        {% else %}<span class="status status-failed">not configured</span>{% endif %}
+        — pick a <em>family</em> (provider), then a model from its catalog or type any model ID;
+        the <em>protocol</em> is the request/response dialect TheoSeeker speaks
+        (<code>openai</code> = chat completions, <code>anthropic</code> = Messages).
+        The base URL is always editable, so any compatible endpoint works.
+    </p>
+
+    <form method="post" action="/settings/llm" class="form" id="llm-form"
+          data-catalog='{{ catalog | tojson }}'
+          data-current-family="{{ current_family }}"
+          data-current-protocol="{{ current_protocol }}"
+          data-current-model="{{ current_model }}"
+          data-current-base-url="{{ current_base_url }}">
+        <div class="form-row">
+            <div>
+                <label for="family">Provider family</label>
+                <select id="family" name="family" required>
+                    {% for key, fam in catalog | dictsort %}
+                    <option value="{{ key }}" {% if key == current_family %}selected{% endif %}>{{ fam.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="protocol">Protocol (request/response method)</label>
+                <select id="protocol" name="protocol">
+                    <option value="">Family default</option>
+                    <option value="openai" {% if current_protocol == 'openai' %}selected{% endif %}>OpenAI (chat completions)</option>
+                    <option value="anthropic" {% if current_protocol == 'anthropic' %}selected{% endif %}>Anthropic (Messages)</option>
+                </select>
+            </div>
+        </div>
+
+        <label for="model">Model <span class="hint-inline">(pick from the family catalog or type any ID)</span></label>
+        <input id="model" name="model" list="model-options" value="{{ current_model }}"
+               placeholder="e.g. deepseek-flash">
+        <datalist id="model-options"></datalist>
+        <div id="model-status" class="hint"></div>
+
+        <label for="base_url">Base URL <span class="hint-inline">(editable; blank = family default)</span></label>
+        <input id="base_url" name="base_url" value="{{ current_base_url }}"
+               placeholder="https://api.deepseek.com">
+        <div id="base-url-default" class="hint"></div>
+
+        <label for="api_key">API key (write-only — kept in process env, never echoed or stored in the DB)</label>
+        <input id="api_key" name="api_key" type="password" placeholder="leave blank to keep current">
+
+        <div class="form-row">
+            <div>
+                <label for="temperature">Temperature</label>
+                <input id="temperature" name="temperature" type="number" step="0.1" min="0" max="2"
+                       value="{{ settings.llm.temperature }}">
+            </div>
+            <div>
+                <label for="max_tokens">Max tokens</label>
+                <input id="max_tokens" name="max_tokens" type="number" min="256" max="32768"
+                       value="{{ settings.llm.max_tokens }}">
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save engine settings</button>
+            <button type="button" class="btn" id="test-connection-btn">Test connection</button>
+            <span id="test-result" class="test-result"></span>
+        </div>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>Validation backends</h2>
+    <ul class="settings-list">
+        <li>SymPy symbolic verification: <strong>{{ 'on' if settings.validation.symbolic else 'off' }}</strong></li>
+        <li>Numerical counterexample search: <strong>{{ 'on' if settings.validation.numerical else 'off' }}</strong>
+            ({{ settings.validation.numerical_cases }} cases)</li>
+        <li>Lean 4 formal verification: <strong>{{ 'on' if settings.validation.lean else 'off' }}</strong> —
+            requires a local Lean + Mathlib installation</li>
+    </ul>
+    <p class="hint">Also configurable per project and in <code>config/settings.yaml</code>.</p>
+</section>
+
+<section class="panel">
+    <h2>Security</h2>
+    <ul class="settings-list">
+        <li>The server binds to <strong>{{ settings.web.host }}:{{ settings.web.port }}</strong> — localhost only.</li>
+        <li>API keys are write-only: never returned by any endpoint, never written to the database.</li>
+        <li>“Test connection” probes the values currently in this form (saved or not) and never stores the key you type.</li>
+        <li>Cancelling a task never deletes its stored discoveries.</li>
+    </ul>
+</section>
+
+<script src="/static/js/settings.js"></script>
+{% endblock %}

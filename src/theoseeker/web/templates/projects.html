@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Projects</h1>
+        <p class="subtitle">Each project is an independent mathematical investigation with its own domain, library and history.</p>
+    </div>
+    <a class="btn" href="/projects/new">+ New project</a>
+</div>
+
+{% if projects %}
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Project</th>
+                <th>Domain</th>
+                <th>Experiments</th>
+                <th>Discoveries</th>
+                <th>Created</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in projects %}
+            <tr>
+                <td><a class="link" href="/projects/{{ p.id }}">{{ p.name }}</a></td>
+                <td><span class="chip">{{ p.domain }}</span></td>
+                <td>{{ p.experiments }}</td>
+                <td>{{ p.discoveries }}</td>
+                <td class="muted">{{ p.created_at[:10] if p.created_at else '—' }}</td>
+                <td><a class="btn btn-small" href="/projects/{{ p.id }}">Open</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<section class="panel empty-panel">
+    <p class="empty">No projects yet.</p>
+    <p class="muted">A project bundles a mathematical domain, a theorem library, an LLM provider and a research strategy. Create your first one to start reverse-engineering proofs.</p>
+    <a class="btn" href="/projects/new">+ Create your first project</a>
+</section>
+{% endif %}
+{% endblock %}

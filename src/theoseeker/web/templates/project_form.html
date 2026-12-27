@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}New project{% endblock %}
+{% block content %}
+<h1>New mathematical project</h1>
+<p class="subtitle">Configure a research project without touching code or YAML files.</p>
+
+<form class="form" method="post" action="/projects/new">
+    <section class="panel">
+        <h2>1 · General information</h2>
+        <label for="name">Project name</label>
+        <input id="name" name="name" required maxlength="200" placeholder="e.g. Compactness and convergence in metric spaces">
+
+        <label for="description">Description</label>
+        <textarea id="description" name="description" rows="2" placeholder="What this investigation is about"></textarea>
+    </section>
+
+    <section class="panel">
+        <h2>2 · Mathematical domain</h2>
+        <label for="domain">Main field</label>
+        <select id="domain" name="domain" required>
+            {% for key in domains %}
+            <option value="{{ key }}">{{ key.replace('_', ' ').title() }}</option>
+            {% endfor %}
+        </select>
+        <p class="hint">The domain conditions the whole pipeline: which concepts are recognized, which proof techniques are admissible, which generalizations make sense.</p>
+    </section>
+
+    <section class="panel">
+        <h2>3 · Starting material</h2>
+        <label for="input_dir">Theorem library directory</label>
+        <input id="input_dir" name="input_dir" value="examples/real_analysis" placeholder="examples/real_analysis">
+        <p class="hint">Shipped libraries: <code>examples/real_analysis</code> (compactness case study), <code>examples/number_theory</code> (telescoping identities).</p>
+    </section>
+
+    <section class="panel">
+        <h2>4 · Research strategy</h2>
+        <label for="max_generations">Maximum recursive generations</label>
+        <input id="max_generations" name="max_generations" type="number" min="1" max="10" value="3">
+
+        <label for="autonomy_mode">Autonomy mode</label>
+        <select id="autonomy_mode" name="autonomy_mode">
+            <option value="automatic">Automatic — runs end to end without approvals</option>
+            <option value="supervised" selected>Supervised — you approve key steps</option>
+            <option value="exploratory">Exploratory — explores many paths and reports</option>
+            <option value="guided">Guided — follows your instructions closely</option>
+        </select>
+    </section>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Create project</button>
+        <a class="btn btn-ghost" href="/projects">Cancel</a>
+    </div>
+</form>
+{% endblock %}

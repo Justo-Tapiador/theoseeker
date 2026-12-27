@@ -1,0 +1,12 @@
+{
+  "name": "Gauss Sum Formula",
+  "domain": "number_theory",
+  "statement": "The sum of the first n positive integers equals n(n+1)/2: 1 + 2 + ... + n = n(n+1)/2.",
+  "hypotheses": [
+    "n is a positive integer"
+  ],
+  "conclusion": "1 + 2 + ... + n = n(n+1)/2.",
+  "status": "known",
+  "generation": 0,
+  "sources": []
+}

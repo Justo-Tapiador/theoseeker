@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}TheoSeeker{% endblock %} · TheoSeeker</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔭</text></svg>">
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-icon">🔭</span>
+            <div>
+                <div class="brand-name">TheoSeeker</div>
+                <div class="brand-sub">Mathematical Discovery Workbench</div>
+            </div>
+        </div>
+        <nav class="nav">
+            <a href="/" class="nav-item {% if active == 'dashboard' %}active{% endif %}">Dashboard</a>
+            <a href="/projects" class="nav-item {% if active == 'projects' %}active{% endif %}">Projects</a>
+            <a href="/discoveries" class="nav-item {% if active == 'discoveries' %}active{% endif %}">Discoveries</a>
+            <a href="/settings" class="nav-item {% if active == 'settings' %}active{% endif %}">Settings</a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="badge-local">local · 127.0.0.1</div>
+            <div class="version">v{{ app_version }}</div>
+        </div>
+    </aside>
+    <main class="content">
+        {% block content %}{% endblock %}
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "Difference of Consecutive Squares",
+  "domain": "number_theory",
+  "statement": "For every positive integer n, the difference of consecutive squares is the n-th odd number: (n+1)^2 - n^2 = 2n + 1.",
+  "hypotheses": [
+    "n is a positive integer"
+  ],
+  "conclusion": "(n+1)^2 - n^2 = 2n + 1.",
+  "status": "known",
+  "generation": 0,
+  "sources": []
+}

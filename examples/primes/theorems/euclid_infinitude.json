@@ -1,0 +1,11 @@
+{
+  "name": "Infinitude of the primes",
+  "domain": "number_theory",
+  "statement": "There are infinitely many prime numbers.",
+  "hypotheses": [],
+  "conclusion": "The set of prime numbers is infinite.",
+  "generation": 0,
+  "sources": [
+    "Euclid, Elements, Book IX, Proposition 20"
+  ]
+}

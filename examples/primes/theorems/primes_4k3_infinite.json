@@ -1,0 +1,12 @@
+{
+  "name": "Infinitely many primes congruent to three modulo four",
+  "domain": "number_theory",
+  "statement": "There are infinitely many primes p such that p is congruent to 3 modulo 4.",
+  "hypotheses": [],
+  "conclusion": "The set of primes congruent to 3 modulo 4 is infinite.",
+  "generation": 0,
+  "sources": [
+    "Euclid-type construction for the progression 4k+3, usually attributed to L. Euler",
+    "G. H. Hardy and E. M. Wright, An Introduction to the Theory of Numbers"
+  ]
+}

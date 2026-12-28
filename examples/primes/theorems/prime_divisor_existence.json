@@ -1,0 +1,15 @@
+{
+  "name": "Every integer greater than one has a prime divisor",
+  "domain": "number_theory",
+  "statement": "Every integer n with n >= 2 has at least one prime divisor; that is, there exists a prime p such that p divides n.",
+  "hypotheses": [
+    "n is an integer",
+    "n >= 2"
+  ],
+  "conclusion": "The integer n has at least one prime divisor.",
+  "generation": 0,
+  "sources": [
+    "Euclid, Elements, Book VII, Proposition 31",
+    "G. H. Hardy and E. M. Wright, An Introduction to the Theory of Numbers"
+  ]
+}

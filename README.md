@@ -103,6 +103,40 @@ pytest
 python scripts/start_server.py
 # open http://127.0.0.1:8000
 ```
+### Quick start (Windows / PowerShell)
+
+> The general quick start above uses bash. On Windows, follow these equivalent steps in PowerShell.
+
+```powershell
+# 1. Clone
+git clone https://github.com/Justo-Tapiador/TheoSeeker.git
+cd TheoSeeker
+
+# 2. Create virtual environment (Python 3.11+ required)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+# If you get an ExecutionPolicy error, run this once and retry:
+#   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
+# 3. Install (editable, with dev tools)
+pip install -e ".[dev]"
+
+# 4. Configure (optional — MockLLM works out of the box)
+Copy-Item .env.example .env   # then edit DEEPSEEK_API_KEY if you have one
+
+# 5. Run the tests
+pytest
+
+# 6. Launch the web workbench
+python scripts/start_server.py
+# open http://127.0.0.1:8000
+```
+
+Run an experiment from the CLI (single line — PowerShell does not support `\` line continuations):
+
+```powershell
+python -m theoseeker.main --domain real_analysis --input examples/real_analysis --generations 2 --provider mock
+```
 
 ### Run an experiment from the CLI
 

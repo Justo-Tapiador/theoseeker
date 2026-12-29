@@ -6,7 +6,7 @@
 
 *Seek theorems you never conjectured — by reverse-engineering the proofs you already have.*
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)[![License: MIT](https://img.shields.io/badge/license-MIT-green)](./LICENSE)[![Tests](https://img.shields.io/badge/tests-pytest-brightgreen)](./tests)[![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-black)](https://github.com/astral-sh/ruff)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)[![License: MIT](https://img.shields.io/badge/license-MIT-green)](./LICENSE)[![Tests](https://img.shields.io/badge/tests-pytest-brightgreen)](./tests)[![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-black)](https://github.com/astral-sh/ruff)[![Changelog](https://img.shields.io/badge/changelog-0.2.0-blue)](./CHANGELOG.md)
 
 
 
@@ -48,6 +48,19 @@ generalizations — never the arbiter of mathematical truth. Unverified statemen
 - **Multi-level validation** — structural checks, symbolic verification (SymPy), numerical
   counterexample search, and an optional Lean 4 bridge. A candidate becomes a theorem only when a proof
   is verified.
+- **Honest by construction** *(new in v0.2)* — refutations must come with a counterexample that
+  satisfies the statement's hypotheses; ill-formed statements are *rejected*, never recorded as
+  refuted; only high-confidence engine objections refute; proof chains must be gapless; an "if and
+  only if" is proven one direction at a time.
+- **Hypothesis weakening** *(new)* — each hypothesis is dropped in turn and the variant validated:
+  a refuted variant shows the hypothesis was *necessary*, a proven one that it was *redundant*.
+- **Equivalence & semantic comparison** *(new)* — `iff` statements are split into their two
+  implications; statements are compared after folding Unicode/LaTeX notation and logical synonyms;
+  symbolically identical theorems are grouped.
+- **Bounded and supervised** *(new)* — the API budget is enforced (the run stops at a checkpoint and
+  keeps partial results); in supervised mode the task waits for your approval of each candidate.
+- **Proof graphs in the browser** *(new)* — a Graphs page renders every dependency graph as SVG,
+  highlighting convergence nodes, with Mermaid and GraphML exports.
 - **Any provider, any dialect** — pick a model family from the Settings catalog (or type any model ID
   and any base URL), choose the request/response method (OpenAI chat completions or Anthropic
   Messages), and verify your choice with the built-in connection test.
@@ -174,9 +187,9 @@ experiment keeps running.
 | **Dashboard**  | Overview of projects, active experiments, discoveries, recent activity   |
 | **Projects**   | Create research projects via a form (domain, strategy, validation, budget) |
 | **Experiments**| Define experiments inside a project, launch tasks, guide them live        |
-| **Graphs**     | Explore proof dependency graphs, shared nodes, convergence points         |
+| **Graphs**     | Explore proof dependency graphs as SVG, with convergence nodes highlighted; export Mermaid/GraphML |
 | **Discoveries**| Browse conjectures, refuted candidates, validated theorems, genealogy     |
-| **Settings**   | Configure LLM provider, model, budgets, logging, validation backends     |
+| **Settings**   | Configure LLM provider, model, budgets, logging, validation backends (persisted to `data/settings.local.yaml`) |
 
 Every task supports the full research lifecycle:
 
@@ -186,10 +199,11 @@ CREATED → QUEUED → RUNNING ⇄ PAUSED → COMPLETED | CANCELLED | FAILED
                      └── guidance & approvals ─┘
 ```
 
-While a task runs you can **pause** it at the next safe checkpoint, **guide** it with natural-language
-instructions ("*don't generalize to topological spaces yet; first try weakening the hypotheses within
-metric spaces*"), **approve or reject** proposed generalizations, or **stop** it while keeping all
-partial results.
+While a task runs you can **pause** it at the next safe checkpoint (checked between theorems and
+between candidates), **guide** it with natural-language instructions ("*don't generalize to
+topological spaces yet; first try weakening the hypotheses within metric spaces*"), **approve or
+reject** proposed generalizations (experiments in *supervised* mode park in `AWAITING_APPROVAL` until
+you decide), or **stop** it while keeping all partial results.
 
 ## Configuration
 
@@ -209,11 +223,15 @@ llm:
 discovery:
   max_generations: 3
   max_candidates_per_generation: 8
-  api_budget_calls: 500
+  api_budget_calls: 500   # enforced since v0.2: the run stops at a checkpoint when reached
+  hypothesis_weakening: true   # v0.2: drop each hypothesis and validate the variant
+  max_weakened_variants: 3
+  require_approval_for: [generalization, new_generation]   # supervised mode gates these stages
 validation:
   symbolic: true
-  numerical: true
+  numerical: true          # v0.2: evaluation points come from the hypotheses' domain
   lean: false             # requires a local Lean 4 + Mathlib installation
+  objections_block_proof: true   # v0.2: reviewer objections below "high" withhold "proven"
 web:
   host: 127.0.0.1
   port: 8000
@@ -264,6 +282,7 @@ TheoSeeker/
 │   ├── reporting/          # experiment reports (Markdown / JSON)
 │   └── web/                # FastAPI app, routes, templates, static assets
 ├── tests/                  # unit + integration test suite
+├── CHANGELOG.md            # release history (Keep a Changelog format)
 └── pyproject.toml
 ```
 
@@ -272,6 +291,7 @@ TheoSeeker/
 - [`docs/METHODOLOGY.md`](./docs/METHODOLOGY.md) — the mathematical methodology in depth: the six
   operations, the principle of retrospective convergence, generative recursion, fertility.
 - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — modules, data flow, database schema, task lifecycle.
+- [`CHANGELOG.md`](./CHANGELOG.md) — what changed in each release (v0.2.0 fixes and features).
 - [`examples/real_analysis/`](./examples/real_analysis) — the worked case study: from Bolzano–Weierstrass,
   Heine–Cantor and compactness of the continuous image to the metric characterization of compactness.
 
@@ -279,8 +299,8 @@ TheoSeeker/
 
 | Version | Goal |
 | ------- | ---- |
-| v0.1 | MVP: ingestion → decomposition → graphs → convergence → candidates (this release) |
-| v0.2 | Semantic comparison of propositions; hypothesis weakening; equivalence detection |
+| v0.1 | MVP: ingestion → decomposition → graphs → convergence → candidates |
+| v0.2 | Semantic comparison of propositions; hypothesis weakening; equivalence detection — **released** (see [CHANGELOG](./CHANGELOG.md)), together with a hypothesis-aware, witness-backed validation gauntlet, enforced API budgets, supervised approvals and the Graphs page |
 | v0.3 | Lean 4 / Mathlib integration; verified-proof registry |
 | v0.4 | Recursive generations at scale; redundancy pruning; fertility-based prioritization |
 | v1.0 | Multi-domain knowledge base; pluggable AI providers; interdisciplinary graphs |
@@ -288,8 +308,16 @@ TheoSeeker/
 ## Security notes
 
 The web server binds to `127.0.0.1` only. API keys are read from `.env` or the settings page and are
-never returned in full by the server or committed to the repository. Cancelled tasks preserve all
-partial results — stopping an experiment never deletes its discoveries.
+never returned in full by the server, never written to disk, and never committed to the repository;
+the other engine settings edited in the UI are persisted to `data/settings.local.yaml` (git-ignored).
+Cancelled tasks preserve all partial results — stopping an experiment never deletes its discoveries.
+
+### What "proven" means here
+
+A candidate marked `proven` has a complete, gapless proof chain written by the reasoning engine and
+checked structurally by TheoSeeker (`proof_origin: engine`), or has been elaborated by a local Lean 4
+kernel (`proof_origin: lean`). The engine is never the arbiter of truth: reports always state the
+origin, and formal verification remains recommended for anything you intend to rely on.
 
 ## License
 

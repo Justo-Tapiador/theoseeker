@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, delete, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from theoseeker.core.models import (
@@ -21,6 +21,7 @@ from theoseeker.core.models import (
     GuidanceInstruction,
     Hypothesis,
     Proof,
+    ProofStep,
     Theorem,
     TheoremStatus,
     ValidationResult,
@@ -38,6 +39,7 @@ from theoseeker.storage.database import (
     TaskORM,
     TheoremORM,
     ValidationORM,
+    migrate_sqlite,
 )
 
 _TEXT_STATUS = {s.value for s in TheoremStatus}
@@ -67,9 +69,11 @@ class Repository:
         if database_url.startswith("sqlite:///"):
             db_path = Path(database_url.removeprefix("sqlite:///"))
             db_path.parent.mkdir(parents=True, exist_ok=True)
-        self.engine = create_engine(database_url, future=True)
+        connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
+        self.engine = create_engine(database_url, future=True, connect_args=connect_args)
         self.SessionLocal = sessionmaker(bind=self.engine, expire_on_commit=False, future=True)
         Base.metadata.create_all(self.engine)
+        self.migrations_applied: list[str] = migrate_sqlite(self.engine)
 
     # --- generic session ----------------------------------------------------
 
@@ -150,11 +154,26 @@ class Repository:
             return True
 
     def delete_project(self, project_id: str) -> bool:
+        """Delete a project and everything it owns: experiments, tasks, events,
+        theorems (with their proofs), candidates (with validations), discoveries
+        and the dependency edges between its theorems."""
         with self.session() as db:
             row = db.get(ProjectORM, project_id)
             if row is None:
                 return False
-            db.delete(row)
+            theorem_ids = list(
+                db.execute(select(TheoremORM.id).where(TheoremORM.project_id == project_id)).scalars()
+            )
+            if theorem_ids:
+                db.execute(
+                    delete(DependencyORM).where(
+                        or_(
+                            DependencyORM.source_id.in_(theorem_ids),
+                            DependencyORM.target_id.in_(theorem_ids),
+                        )
+                    )
+                )
+            db.delete(row)  # ORM cascades cover the rest
             db.commit()
             return True
 
@@ -196,18 +215,13 @@ class Repository:
                 "description": row.description,
                 "max_generations": row.max_generations,
                 "autonomy_mode": row.autonomy_mode,
-                "guidance": [
-                    GuidanceInstruction(**g)
-                    for g in _loads(row.guidance_json, [])
-                ],
+                "guidance": [GuidanceInstruction(**g) for g in _loads(row.guidance_json, [])],
                 "created_at": row.created_at.isoformat() if row.created_at else None,
             }
 
     def list_experiments(self, project_id: str) -> list[dict[str, Any]]:
         with self.session() as db:
-            rows = db.execute(
-                select(ExperimentORM).where(ExperimentORM.project_id == project_id)
-            ).scalars()
+            rows = db.execute(select(ExperimentORM).where(ExperimentORM.project_id == project_id)).scalars()
             return [
                 {
                     "id": r.id,
@@ -276,9 +290,7 @@ class Repository:
 
     def list_tasks(self, experiment_id: str) -> list[dict[str, Any]]:
         with self.session() as db:
-            rows = db.execute(
-                select(TaskORM).where(TaskORM.experiment_id == experiment_id)
-            ).scalars()
+            rows = db.execute(select(TaskORM).where(TaskORM.experiment_id == experiment_id)).scalars()
             return [
                 {
                     "id": r.id,
@@ -344,13 +356,33 @@ class Repository:
             )
             db.commit()
 
+    def recent_events(self, *, limit: int = 8) -> list[dict[str, Any]]:
+        """Most recent events across all tasks, with project names, in one round trip."""
+        with self.session() as db:
+            rows = db.execute(
+                select(EventORM, TaskORM.experiment_id, ExperimentORM.project_id, ProjectORM.name)
+                .join(TaskORM, EventORM.task_id == TaskORM.id)
+                .join(ExperimentORM, TaskORM.experiment_id == ExperimentORM.id)
+                .join(ProjectORM, ExperimentORM.project_id == ProjectORM.id)
+                .order_by(EventORM.id.desc())
+                .limit(limit)
+            ).all()
+            return [
+                {
+                    "kind": ev.kind,
+                    "message": ev.message,
+                    "payload": _loads(ev.payload_json, {}),
+                    "created_at": ev.created_at.isoformat() if ev.created_at else None,
+                    "task_id": ev.task_id,
+                    "project_name": project_name,
+                }
+                for ev, _exp_id, _proj_id, project_name in reversed(rows)
+            ]
+
     def list_events(self, task_id: str, *, limit: int = 200) -> list[dict[str, Any]]:
         with self.session() as db:
             rows = db.execute(
-                select(EventORM)
-                .where(EventORM.task_id == task_id)
-                .order_by(EventORM.id.desc())
-                .limit(limit)
+                select(EventORM).where(EventORM.task_id == task_id).order_by(EventORM.id.desc()).limit(limit)
             ).scalars()
             return [
                 {
@@ -364,7 +396,11 @@ class Repository:
 
     # --- theorems & proofs ---------------------------------------------------
 
-    def save_theorem(self, theorem: Theorem, *, project_id: str | None = None) -> str:
+    def save_theorem(
+        self, theorem: Theorem, *, project_id: str | None = None, candidate_id: str | None = None
+    ) -> str:
+        # Hypotheses are stored with their necessity flag (v0.1 stored bare strings).
+        hypotheses = [h.model_dump() for h in theorem.hypotheses]
         with self.session() as db:
             db.merge(
                 TheoremORM(
@@ -372,16 +408,71 @@ class Repository:
                     name=theorem.name,
                     domain=theorem.domain,
                     statement=theorem.statement,
-                    hypotheses_json=_dump(theorem.hypothesis_texts),
+                    hypotheses_json=_dump(hypotheses),
                     conclusion=theorem.conclusion,
                     status=theorem.status.value,
                     generation=theorem.generation,
                     sources_json=_dump(theorem.sources),
                     project_id=project_id,
+                    candidate_id=candidate_id,
                 )
             )
             db.commit()
         return theorem.theorem_id
+
+    def apply_necessity(self, candidate_id: str, necessity: list[dict[str, Any]]) -> None:
+        """Store what hypothesis weakening learned on the theorem a candidate became.
+
+        Hypotheses shown ``redundant`` get ``necessary = False``; those shown
+        ``necessary`` keep ``necessary = True``. Unknown/possibly-redundant
+        leaves the provisional flag untouched.
+        """
+        with self.session() as db:
+            row = (
+                db.execute(select(TheoremORM).where(TheoremORM.candidate_id == candidate_id))
+                .scalars()
+                .first()
+            )
+            if row is None:
+                return
+            items = _loads(row.hypotheses_json, [])
+            changed = False
+            for record in necessity:
+                status = record.get("status")
+                if status not in {"necessary", "redundant"}:
+                    continue
+                for dropped in record.get("dropped", "").split("; "):
+                    for item in items:
+                        if isinstance(item, dict) and item.get("text") == dropped:
+                            if item.get("necessary") != (status == "necessary"):
+                                item["necessary"] = status == "necessary"
+                                changed = True
+            if changed:
+                row.hypotheses_json = _dump(items)
+                db.commit()
+
+    def theorem_id_for_candidate(self, candidate_id: str) -> str | None:
+        """The theorem a validated candidate became, if any."""
+        with self.session() as db:
+            row = (
+                db.execute(select(TheoremORM.id).where(TheoremORM.candidate_id == candidate_id))
+                .scalars()
+                .first()
+            )
+            return row
+
+    def fertility_of_many(self, theorem_ids: list[str]) -> dict[str, int]:
+        """Fertility (outgoing dependency count) for several theorems in one query."""
+        if not theorem_ids:
+            return {}
+        with self.session() as db:
+            rows = db.execute(
+                select(DependencyORM.source_id, func.count(DependencyORM.id))
+                .where(DependencyORM.source_id.in_(theorem_ids))
+                .group_by(DependencyORM.source_id)
+            ).all()
+            counts = dict(rows)
+        return {tid: int(counts.get(tid, 0)) for tid in theorem_ids}
 
     def save_proof(self, proof: Proof) -> str:
         with self.session() as db:
@@ -397,6 +488,39 @@ class Repository:
             db.commit()
         return proof.proof_id
 
+    def get_proof(self, theorem_id: str) -> Proof | None:
+        with self.session() as db:
+            row = db.execute(select(ProofORM).where(ProofORM.theorem_id == theorem_id)).scalars().first()
+            if row is None:
+                return None
+            return Proof(
+                proof_id=row.id,
+                theorem_id=row.theorem_id,
+                original_text=row.original_text,
+                steps=[ProofStep(**s) for s in _loads(row.steps_json, [])],
+                missing_justifications=_loads(row.missing_justifications_json, []),
+            )
+
+    def list_proofs(self) -> list[Proof]:
+        """Every stored proof with at least one decomposed step, newest first."""
+        with self.session() as db:
+            rows = db.execute(select(ProofORM).order_by(ProofORM.created_at.desc())).scalars()
+            proofs = []
+            for row in rows:
+                steps = _loads(row.steps_json, [])
+                if not steps:
+                    continue
+                proofs.append(
+                    Proof(
+                        proof_id=row.id,
+                        theorem_id=row.theorem_id,
+                        original_text=row.original_text,
+                        steps=[ProofStep(**s) for s in steps],
+                        missing_justifications=_loads(row.missing_justifications_json, []),
+                    )
+                )
+            return proofs
+
     def get_theorem(self, theorem_id: str) -> Theorem | None:
         with self.session() as db:
             row = db.get(TheoremORM, theorem_id)
@@ -411,16 +535,18 @@ class Repository:
             name=row.name,
             domain=row.domain,
             statement=row.statement,
-            hypotheses=[Hypothesis(text=h) for h in _loads(row.hypotheses_json, [])],
+            hypotheses=[
+                Hypothesis(**h) if isinstance(h, dict) else Hypothesis(text=h)
+                for h in _loads(row.hypotheses_json, [])
+            ],
             conclusion=row.conclusion,
             status=TheoremStatus(row.status),
             generation=row.generation,
             sources=_loads(row.sources_json, []),
+            project_id=row.project_id,
         )
 
-    def list_theorems(
-        self, *, project_id: str | None = None, status: str | None = None
-    ) -> list[Theorem]:
+    def list_theorems(self, *, project_id: str | None = None, status: str | None = None) -> list[Theorem]:
         with self.session() as db:
             stmt = select(TheoremORM).order_by(TheoremORM.created_at)
             if project_id is not None:
@@ -438,16 +564,12 @@ class Repository:
     def fertility_of(self, theorem_id: str) -> int:
         """Mathematical fertility: how many discovered results cite this theorem."""
         with self.session() as db:
-            rows = db.execute(
-                select(DependencyORM).where(DependencyORM.source_id == theorem_id)
-            ).scalars()
+            rows = db.execute(select(DependencyORM).where(DependencyORM.source_id == theorem_id)).scalars()
             return len(list(rows))
 
     # --- candidates & validations --------------------------------------------
 
-    def save_candidate(
-        self, candidate: GeneralizationCandidate, *, project_id: str | None = None
-    ) -> str:
+    def save_candidate(self, candidate: GeneralizationCandidate, *, project_id: str | None = None) -> str:
         with self.session() as db:
             db.merge(
                 CandidateORM(
@@ -461,10 +583,48 @@ class Repository:
                     proof_strategy=candidate.proof_strategy,
                     generation=candidate.discovery_generation,
                     project_id=project_id,
+                    approval_status=candidate.approval_status,
+                    parent_candidate_id=candidate.parent_candidate_id,
+                    weakening_of=candidate.weakening_of,
+                    direction=candidate.direction,
                 )
             )
             db.commit()
         return candidate.candidate_id
+
+    def set_candidate_approval(self, candidate_id: str, status: str) -> bool:
+        """Record a human decision (approved | rejected) on a pending candidate."""
+        if status not in {"approved", "rejected"}:
+            raise ValueError("approval status must be 'approved' or 'rejected'")
+        with self.session() as db:
+            row = db.get(CandidateORM, candidate_id)
+            if row is None:
+                return False
+            row.approval_status = status
+            db.commit()
+            return True
+
+    def supersede_pending_candidates(self, project_id: str) -> int:
+        """Candidates left pending by an earlier (interrupted) run are superseded."""
+        with self.session() as db:
+            rows = (
+                db.execute(
+                    select(CandidateORM).where(
+                        CandidateORM.project_id == project_id, CandidateORM.approval_status == "pending"
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for row in rows:
+                row.approval_status = "superseded"
+            db.commit()
+            return len(rows)
+
+    def candidate_approval_status(self, candidate_id: str) -> str:
+        with self.session() as db:
+            row = db.get(CandidateORM, candidate_id)
+            return row.approval_status if row else ""
 
     def save_validation(self, result: ValidationResult) -> None:
         with self.session() as db:
@@ -480,9 +640,40 @@ class Repository:
                     proof_complete=result.proof_complete,
                     lean_status=result.lean_status or "",
                     notes_json=_dump(result.notes),
+                    witnesses_json=_dump(result.witnesses),
+                    objections_json=_dump(result.objections),
+                    directions_json=_dump(result.directions),
+                    proof_origin=result.proof_origin,
                 )
             )
             db.commit()
+
+    def latest_validations(self, candidate_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """Latest validation per candidate in one query (no per-row sessions)."""
+        if not candidate_ids:
+            return {}
+        with self.session() as db:
+            rows = db.execute(
+                select(ValidationORM)
+                .where(ValidationORM.candidate_id.in_(candidate_ids))
+                .order_by(ValidationORM.id)
+            ).scalars()
+            latest: dict[str, ValidationORM] = {}
+            for row in rows:
+                latest[row.candidate_id] = row  # ascending id: last wins
+            return {
+                cid: {
+                    "status": row.status,
+                    "refuted_by": _loads(row.refuted_by_json, []),
+                    "witnesses": _loads(row.witnesses_json, []),
+                    "objections": _loads(row.objections_json, []),
+                    "directions": _loads(row.directions_json, {}),
+                    "proof_origin": row.proof_origin or "",
+                    "proof_complete": row.proof_complete,
+                    "notes": _loads(row.notes_json, []),
+                }
+                for cid, row in latest.items()
+            }
 
     def candidate_validation_status(self, candidate_id: str) -> str:
         with self.session() as db:
@@ -496,15 +687,19 @@ class Repository:
         return "unverified"
 
     def list_candidates(
-        self, *, project_id: str | None = None
+        self, *, project_id: str | None = None, approval_status: str | None = None
     ) -> list[dict[str, Any]]:
         with self.session() as db:
             stmt = select(CandidateORM).order_by(CandidateORM.created_at)
             if project_id is not None:
                 stmt = stmt.where(CandidateORM.project_id == project_id)
-            rows = db.execute(stmt).scalars()
+            if approval_status is not None:
+                stmt = stmt.where(CandidateORM.approval_status == approval_status)
+            rows = list(db.execute(stmt).scalars())
+            validations = self.latest_validations([r.id for r in rows])
             out = []
             for r in rows:
+                validation = validations.get(r.id, {})
                 out.append(
                     {
                         "id": r.id,
@@ -515,7 +710,15 @@ class Repository:
                         "generalization_level": r.generalization_level,
                         "generation": r.generation,
                         "proof_strategy": r.proof_strategy,
-                        "validation_status": self.candidate_validation_status(r.id),
+                        "approval_status": r.approval_status,
+                        "parent_candidate_id": r.parent_candidate_id,
+                        "weakening_of": r.weakening_of,
+                        "direction": r.direction,
+                        "validation_status": validation.get("status", "unverified"),
+                        "refuted_by": validation.get("refuted_by", []),
+                        "witnesses": validation.get("witnesses", []),
+                        "objections": validation.get("objections", []),
+                        "proof_origin": validation.get("proof_origin", ""),
                     }
                 )
             return out

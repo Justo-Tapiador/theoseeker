@@ -19,7 +19,7 @@
         {% if task.status == 'PAUSED' %}
         <form method="post" action="/tasks/{{ task.id }}/resume" class="inline-form"><button class="btn btn-primary">Resume</button></form>
         {% endif %}
-        {% if task.status in ['RUNNING', 'PAUSED', 'PAUSE_REQUESTED', 'CREATED', 'QUEUED'] %}
+        {% if task.status in ['RUNNING', 'PAUSED', 'PAUSE_REQUESTED', 'CREATED', 'QUEUED', 'AWAITING_APPROVAL'] %}
         <form method="post" action="/tasks/{{ task.id }}/cancel" class="inline-form"
               onsubmit="return confirm('Cancel this task? Partial results already stored are preserved.')">
             <button class="btn btn-danger">Stop</button>
@@ -45,6 +45,32 @@
 <section class="panel panel-error">
     <h2>Error</h2>
     <pre class="mono">{{ task.error }}</pre>
+</section>
+{% endif %}
+
+{% if task.status == 'AWAITING_APPROVAL' %}
+<section class="panel panel-approval">
+    <h2>Approval needed — {{ pending|length }} candidate(s) proposed</h2>
+    <p class="hint">This experiment runs in <strong>supervised</strong> mode. TheoSeeker will not validate any
+        candidate until you decide on each one. Approve the ones worth testing; reject the rest. Nothing is lost either way.</p>
+    {% for c in pending %}
+    <div class="approval-card">
+        <div class="approval-text">
+            <span class="chip">{{ c.generalization_level }}</span>
+            <strong>{{ c.statement }}</strong>
+            {% if c.hypotheses %}<div class="muted small">Hypotheses: {{ c.hypotheses|join('; ') }}</div>{% endif %}
+            {% if c.proof_strategy %}<div class="muted small">{{ c.proof_strategy[:220] }}</div>{% endif %}
+        </div>
+        <form method="post" action="/tasks/{{ task.id }}/candidates/{{ c.id }}/approve" class="inline-form">
+            <button class="btn btn-primary">Approve</button>
+        </form>
+        <form method="post" action="/tasks/{{ task.id }}/candidates/{{ c.id }}/reject" class="inline-form">
+            <button class="btn btn-danger">Reject</button>
+        </form>
+    </div>
+    {% else %}
+    <p class="empty">All candidates decided — the task resumes automatically.</p>
+    {% endfor %}
 </section>
 {% endif %}
 
@@ -82,7 +108,7 @@
 
 <script>
   const taskId = "{{ task.id }}";
-  const activeStates = ["CREATED", "QUEUED", "RUNNING", "PAUSE_REQUESTED", "PAUSED"];
+  const activeStates = ["CREATED", "QUEUED", "RUNNING", "PAUSE_REQUESTED", "PAUSED", "AWAITING_APPROVAL"];
   let pollTimer = null;
 
   async function refresh() {
@@ -103,6 +129,9 @@
         const items = list.querySelectorAll("li .event-msg");
         events.forEach((e, i) => { if (items[i]) items[i].textContent = e.message; });
       }
+      const awaiting = state.status === "AWAITING_APPROVAL";
+      const panel = document.querySelector(".panel-approval");
+      if (awaiting !== !!panel) { window.location.reload(); return; }
       if (!activeStates.includes(state.status)) {
         // finished: reload once to update controls
         if (document.body.dataset.polling === "1") {

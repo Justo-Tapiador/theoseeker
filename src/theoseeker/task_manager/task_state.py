@@ -5,6 +5,13 @@ worker honours them at safe checkpoints between mathematical operations —
 never mid-HTTP-call, never losing partial results.
 
     CREATED → QUEUED → RUNNING ⇄ PAUSED → COMPLETED | CANCELLED | FAILED
+                             │
+                             └→ AWAITING_APPROVAL → RUNNING (human approved the candidates)
+
+v0.2 adds ``AWAITING_APPROVAL``: in supervised mode the worker parks the task
+while the proposed generalizations wait for a human decision. The worker
+thread stays alive (like a pause) and resumes as soon as every pending
+candidate has been approved or rejected.
 """
 
 from __future__ import annotations
@@ -18,6 +25,7 @@ class TaskState(str, Enum):
     RUNNING = "RUNNING"
     PAUSE_REQUESTED = "PAUSE_REQUESTED"
     PAUSED = "PAUSED"
+    AWAITING_APPROVAL = "AWAITING_APPROVAL"
     CANCELLED = "CANCELLED"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
@@ -33,6 +41,12 @@ _TRANSITIONS: dict[TaskState, set[TaskState]] = {
         TaskState.COMPLETED,
         TaskState.FAILED,
         TaskState.PAUSED,
+        TaskState.AWAITING_APPROVAL,
+    },
+    TaskState.AWAITING_APPROVAL: {
+        TaskState.RUNNING,  # decisions collected: continue validating
+        TaskState.CANCELLED,
+        TaskState.FAILED,
     },
     TaskState.PAUSE_REQUESTED: {
         TaskState.PAUSED,

@@ -22,10 +22,18 @@ from pydantic import BaseModel, Field
 
 # Repository root: src/theoseeker/core/config.py -> ../../..
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CONFIG_DIR = REPO_ROOT / "config"
-DATA_DIR = REPO_ROOT / "data"
+# A source checkout keeps config/ and data/ at its root. A wheel install ships
+# config/ inside the package (see pyproject force-include) and keeps runtime
+# data in a per-user directory; v0.1 only worked from a checkout.
+_PACKAGE_DIR = Path(__file__).resolve().parents[1]
+CONFIG_DIR = REPO_ROOT / "config" if (REPO_ROOT / "config").is_dir() else _PACKAGE_DIR / "config"
+DATA_DIR = REPO_ROOT / "data" if (REPO_ROOT / "data").is_dir() else Path.home() / ".theoseeker"
 
 load_dotenv(REPO_ROOT / ".env")  # no-op when the file is absent
+
+# Non-secret settings edited in the web UI are persisted here (never the API
+# key) and take precedence over config/settings.yaml.
+LOCAL_SETTINGS_PATH = DATA_DIR / "settings.local.yaml"
 
 
 class DeepSeekSettings(BaseModel):
@@ -74,10 +82,14 @@ class LLMSettings(BaseModel):
 class DiscoverySettings(BaseModel):
     max_generations: int = 3
     max_candidates_per_generation: int = 8
-    api_budget_calls: int = 500
-    api_budget_tokens: int = 4_000_000
+    # v0.2: enforced by llm/budget.BudgetedProvider (0 or None disables a limit).
+    api_budget_calls: int | None = 500
+    api_budget_tokens: int | None = 4_000_000
     autonomy_mode: str = "supervised"
     require_approval_for: list[str] = Field(default_factory=lambda: ["generalization", "new_generation"])
+    # v0.2: hypothesis weakening by ablation (see analysis/weakening.py).
+    hypothesis_weakening: bool = True
+    max_weakened_variants: int = 3
 
 
 class ValidationSettings(BaseModel):
@@ -86,6 +98,8 @@ class ValidationSettings(BaseModel):
     numerical_cases: int = 64
     lean: bool = False
     lean_timeout_seconds: float = 600.0
+    # v0.2: reviewer objections below refuting confidence withhold "proven".
+    objections_block_proof: bool = True
 
 
 class GraphSettings(BaseModel):
@@ -196,12 +210,37 @@ def _apply_env_overrides(raw: dict[str, Any]) -> None:
         raw.setdefault("logging", {})["level"] = os.environ["THEOSEEKER_LOG_LEVEL"]
 
 
+def _merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Recursive dict merge; values from ``override`` win."""
+    out = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
 def load_settings(config_path: Path | None = None) -> Settings:
-    """Load settings from YAML plus environment overrides."""
+    """Load settings: YAML defaults < local overrides file < environment."""
     path = config_path or (CONFIG_DIR / "settings.yaml")
     raw = _read_yaml(path)
+    local = _read_yaml(LOCAL_SETTINGS_PATH) if config_path is None else {}
+    if local:
+        raw = _merge(raw, local)
     _apply_env_overrides(raw)
     return Settings.model_validate(raw)
+
+
+def save_local_settings(overrides: dict[str, Any], path: Path | None = None) -> Path:
+    """Persist non-secret settings edited in the UI (merged with what is stored)."""
+    target = path or LOCAL_SETTINGS_PATH
+    current = _read_yaml(target)
+    merged = _merge(current, overrides)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(target, "w", encoding="utf-8") as handle:
+        yaml.safe_dump(merged, handle, allow_unicode=True, sort_keys=False)
+    return target
 
 
 @lru_cache(maxsize=1)

@@ -5,20 +5,35 @@ candidates that fail get refuted with a concrete witness. Numerical search can
 only refute, never prove — the code and the reports keep that asymmetry
 explicit.
 
-Currently the module knows how to test the concrete identity families the
-pipeline produces (algebraic identities, telescoping sums). Statements outside
-these families return ``None`` (not attempted).
+v0.2: the search is **hypothesis-aware**. Evaluation points are drawn from the
+domain the hypotheses describe (positive integers, ``x in [0,1]``, …) and a
+witness is reported only when it satisfies every parsed hypothesis, so the
+level can no longer "refute" a statement at a point the statement excludes.
+Points where either side is undefined are skipped.
+
+Currently the module knows how to test the identity families the pipeline
+produces (algebraic identities, finite sums). Statements outside these
+families return ``None`` (not attempted).
 """
 
 from __future__ import annotations
 
 import re
 
-from sympy import Integer, Rational, Symbol, simplify
+from sympy import Symbol
 from sympy.parsing.sympy_parser import (
     implicit_multiplication_application,
     parse_expr,
     standard_transformations,
+)
+
+from theoseeker.ingestion.normalizer import normalize_text
+from theoseeker.verification.hypotheses import HypothesisSet
+from theoseeker.verification.witnesses import (
+    find_counterexample,
+    finite_sum_witness,
+    free_symbols_of,
+    random_rationals,
 )
 
 _TRANSFORMS = standard_transformations + (implicit_multiplication_application,)
@@ -29,12 +44,12 @@ _SUM_RE = re.compile(r"sum[_^]*\s*\{[^}]*\}[^=\s]*\s*(.+?)\s*=\s*(.+)$", re.IGNO
 _CARET_RE = re.compile(r"\^")
 
 
-def _parse(text: str):
+def _parse(text: str, local_dict: dict[str, Symbol] | None = None):
     cleaned = _CARET_RE.sub("**", text.strip().rstrip("."))
-    return parse_expr(cleaned, transformations=_TRANSFORMS)
+    return parse_expr(cleaned, local_dict=local_dict or {}, transformations=_TRANSFORMS)
 
 
-def _lhs_rhs(equation_text: str):
+def _lhs_rhs(equation_text: str, hyps: HypothesisSet | None = None):
     match = _EQUATION_RE.match(equation_text.strip())
     if not match:
         return None, None
@@ -47,41 +62,32 @@ def _lhs_rhs(equation_text: str):
 
 
 def _random_points(symbols, count: int, seed: int = 7):
-    """Deterministic pseudo-random rational evaluation points."""
-    import random
-
-    rng = random.Random(seed)
-    points = []
-    for _ in range(count):
-        point = {}
-        for s in symbols:
-            point[s] = Rational(rng.randint(-40, 40), rng.randint(1, 9))
-        points.append(point)
-    return points
+    """Deterministic pseudo-random rational evaluation points (unconstrained)."""
+    return random_rationals(list(symbols), count, seed=seed)
 
 
-def numerical_identity_test(equation_text: str, *, cases: int = 64) -> bool | None:
-    """Evaluate both sides of an equation at random rational points.
+def numerical_identity_test(
+    equation_text: str, *, cases: int = 64, hypotheses: list[str] | None = None
+) -> bool | None:
+    """Evaluate both sides of an equation at points from the hypothesis domain.
 
-    False means a counterexample was found (and the values are reproducible
-    from the fixed seed). True means all sampled cases agreed — which is
-    evidence, not proof.
+    False means a hypothesis-consistent counterexample was found; True means
+    all sampled points agreed — evidence, not proof.
     """
-    lhs, rhs = _lhs_rhs(equation_text)
+    hyps = HypothesisSet.parse(list(hypotheses or []))
+    lhs, rhs = _lhs_rhs(equation_text, hyps)
     if lhs is None or rhs is None:
         return None
-    symbols = sorted(lhs.free_symbols | rhs.free_symbols, key=lambda s: s.name)
+    symbols = free_symbols_of(lhs, rhs)
     if not symbols:
         try:
+            from sympy import simplify
+
             return bool(simplify(lhs - rhs) == 0)
         except Exception:
             return None
-    difference = simplify(lhs - rhs)
-    for point in _random_points(symbols, cases):
-        value = difference.subs(point)
-        if simplify(value) != 0:
-            return False
-    return True
+    witness = find_counterexample(lhs, rhs, hyps, cases=cases)
+    return witness is None
 
 
 def numerical_telescoping_test(summand_text: str, closed_text: str, *, cases: int = 24) -> bool | None:
@@ -93,23 +99,16 @@ def numerical_telescoping_test(summand_text: str, closed_text: str, *, cases: in
         closed = _parse(closed_text)
     except Exception:
         return None
-
-    import random
-
-    rng = random.Random(11)
-    for _ in range(min(cases, 12)):
-        n_val = rng.randint(1, 40)
-        total = Integer(0)
-        for k_val in range(1, n_val + 1):
-            total += summand.subs(k_sym, Integer(k_val))
-        if simplify(total - closed.subs(n_sym, Integer(n_val))) != 0:
-            return False
-    return True
+    witness = finite_sum_witness(summand, closed, k=k_sym, n=n_sym, max_n=max(1, min(cases, 40)))
+    return witness is None
 
 
-def probe_candidate_numerically(statement: str, *, cases: int = 64) -> tuple[bool | None, list[str]]:
+def probe_candidate_numerically(
+    statement: str, *, cases: int = 64, hypotheses: list[str] | None = None
+) -> tuple[bool | None, list[str]]:
     """Numerically probe a candidate. Returns (result, witnesses)."""
-    text = statement.strip().rstrip(".")
+    text = normalize_text(statement).strip()
+    hyps = HypothesisSet.parse(list(hypotheses or []))
     witnesses: list[str] = []
 
     sum_match = _SUM_RE.search(text)
@@ -124,24 +123,19 @@ def probe_candidate_numerically(statement: str, *, cases: int = 64) -> tuple[boo
 
     # strip a leading "for all ...:" quantifier before testing the equation
     stripped = text
-    forall = re.search(r"for\s+all\s+[^:]+:\s*", stripped, re.IGNORECASE)
+    forall = re.search(r"^(?:for all|for every|for any|for each)[^:]*:\s*", stripped)
     if forall:
-        stripped = stripped[forall.end():]
+        stripped = stripped[forall.end() :]
 
     if "=" in stripped and "sum" not in stripped.lower():
-        result = numerical_identity_test(stripped, cases=cases)
-        if result is False:
-            lhs, rhs = _lhs_rhs(stripped)
-            if lhs is not None and rhs is not None:
-                symbols = sorted(lhs.free_symbols | rhs.free_symbols, key=lambda s: s.name)
-                for point in _random_points(symbols, 4):
-                    lhs_v = lhs.subs(point)
-                    rhs_v = rhs.subs(point)
-                    if simplify(lhs_v - rhs_v) != 0:
-                        witness = ", ".join(f"{k}={v}" for k, v in point.items())
-                        witnesses.append(f"Counterexample at {witness}: "
-                                         f"{lhs_v} != {rhs_v}")
-                        break
-        return result, witnesses
+        lhs, rhs = _lhs_rhs(stripped)
+        if lhs is None or rhs is None:
+            return None, witnesses
+        witness = find_counterexample(lhs, rhs, hyps, cases=cases)
+        if witness is not None:
+            witnesses.append(f"Counterexample at {witness.describe(hyps=hyps)}")
+            return False, witnesses
+        sampled = hyps.sample_points(free_symbols_of(lhs, rhs), cases)
+        return (True if sampled else None), witnesses
 
     return None, witnesses

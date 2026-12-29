@@ -61,6 +61,7 @@ class ProofGraph:
         self.theorem_id = theorem_id
         self.graph = nx.DiGraph()
         self._node_infos: dict[str, NodeInfo] = {}
+        self.warnings: list[str] = []  # decomposition defects found while building
 
     # --- construction ------------------------------------------------------
 
@@ -118,9 +119,26 @@ class ProofGraph:
             self._node_infos[node_id] = info
         self.graph.add_node(node_id, **info.as_dict())
 
-    def add_dependency(self, source: str, target: str, *, conjunctive: bool = True) -> None:
-        """Record that ``source`` is needed to establish ``target``."""
+    def add_dependency(self, source: str, target: str, *, conjunctive: bool = True) -> bool:
+        """Record that ``source`` is needed to establish ``target``.
+
+        Returns False — and records a warning — when the edge would create a
+        cycle or a self-loop. A reasoning engine may cite a later step as a
+        dependency of an earlier one; that is a decomposition error to report,
+        never a graph we cannot walk backwards.
+        """
+        if source == target:
+            self.warnings.append(f"Step '{target}' cites itself; edge ignored")
+            return False
+        if (
+            self.graph.has_node(source)
+            and self.graph.has_node(target)
+            and nx.has_path(self.graph, target, source)
+        ):
+            self.warnings.append(f"Dependency '{source}' -> '{target}' would create a cycle; edge ignored")
+            return False
         self.graph.add_edge(source, target, conjunctive=conjunctive)
+        return True
 
     # --- introspection -----------------------------------------------------
 
@@ -167,7 +185,24 @@ class ProofGraph:
         """Node-link JSON representation (for the web UI and reports)."""
         data = nx.node_link_data(self.graph)
         data["theorem_id"] = self.theorem_id
+        data["warnings"] = list(self.warnings)
         return data
+
+    def depth(self, node_id: str) -> int:
+        """Longest-path distance from the roots (hypotheses are at depth 0)."""
+        preds = self.predecessors(node_id)
+        return 1 + max((self.depth(p) for p in preds), default=-1)
+
+    def descendants(self, node_id: str) -> set[str]:
+        """All nodes that depend on the given node (forward closure)."""
+        return set(nx.descendants(self.graph, node_id))
+
+    def unused_steps(self) -> list[str]:
+        """Steps that contribute nothing to the theorem node (decomposition noise)."""
+        if "T" not in self.graph:
+            return []
+        contributing = self.ancestors("T") | {"T"}
+        return [n for n in self.graph.nodes if n not in contributing]
 
 
 class GraphBuilder:
@@ -194,12 +229,22 @@ class GraphBuilder:
         for step in proof.steps:
             graph.add_step(step, domains=[theorem.domain] if theorem.domain else [])
 
+        order = {step.step_id: i for i, step in enumerate(proof.steps)}
         for step in proof.steps:
             deps = step.dependencies or []
             if deps:
                 for dep in deps:
-                    if dep in graph.graph:  # avoid edges to unknown ids
+                    # A dependency must name a hypothesis or an *earlier* step:
+                    # citing a later or unknown step is a decomposition defect
+                    # that is reported instead of being wired into the graph.
+                    is_hypothesis = dep in graph.graph and dep.startswith("H")
+                    is_earlier = dep in order and order[dep] < order[step.step_id]
+                    if is_hypothesis or is_earlier:
                         graph.add_dependency(dep, step.step_id)
+                    else:
+                        graph.warnings.append(
+                            f"Step '{step.step_id}' cites '{dep}', which is not an earlier step"
+                        )
             else:
                 # Root steps hang directly off the hypotheses (conjunctively used).
                 for i in range(1, len(theorem.hypotheses) + 1):
@@ -219,9 +264,16 @@ class GraphBuilder:
         terminal_steps = proof.steps[-1:] if proof.steps else []
         for step in terminal_steps:
             graph.add_dependency(step.step_id, theorem_node)
-        if not proof.steps and not theorem.hypotheses:
-            # Degenerate: still add the theorem node.
-            pass
+        # Decomposition defects surfaced by the graph are research signals,
+        # exactly like the engine's own admissions: keep them on the proof.
+        for warning in graph.warnings:
+            note = f"graph: {warning}"
+            if note not in proof.missing_justifications:
+                proof.missing_justifications.append(note)
+        for orphan in graph.unused_steps():
+            note = f"graph: step '{orphan}' does not contribute to the conclusion"
+            if note not in proof.open_questions:
+                proof.open_questions.append(note)
 
         return graph
 

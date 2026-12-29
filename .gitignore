@@ -29,6 +29,8 @@ data/discoveries/*.json
 data/knowledge_base/*.json
 data/experiments/
 data/logs/
+# v0.2: non-secret settings edited in the web UI
+data/settings.local.yaml
 *.log
 
 # --- Lean build artifacts ----------------------------------------------------

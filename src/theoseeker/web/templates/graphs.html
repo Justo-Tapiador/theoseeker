@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Graphs{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Proof graphs</h1>
+        <p class="subtitle">Logical dependency graphs of every decomposed proof — hypotheses at the bottom, the theorem at the top, edges pointing from what is needed to what it establishes.
+            Nodes with an amber halo are <strong>convergence nodes</strong>: shared with other proofs.</p>
+    </div>
+</div>
+
+<div class="stat-grid stat-grid-4">
+    <div class="stat-card"><div class="stat-value">{{ cards|length }}</div><div class="stat-label">Graphs</div></div>
+    <div class="stat-card"><div class="stat-value">{{ shared_total }}</div><div class="stat-label">Convergence nodes</div></div>
+    <div class="stat-card"><div class="stat-value">{{ cards|sum(attribute='nodes') }}</div><div class="stat-label">Nodes</div></div>
+    <div class="stat-card"><div class="stat-value">{{ cards|sum(attribute='warnings') }}</div><div class="stat-label">Decomposition defects reported</div></div>
+</div>
+
+{% if cards %}
+<div class="graph-grid">
+    {% for c in cards %}
+    <section class="panel graph-card">
+        <h2><a class="link" href="/graphs/{{ c.theorem_id }}">{{ c.name }}</a></h2>
+        <p class="muted small">{{ c.statement[:160] }}</p>
+        <p class="muted small">
+            {{ c.nodes }} nodes · {{ c.edges }} edges ·
+            <span class="chip chip-shared_node">{{ c.shared }} shared</span>
+            {% if c.warnings %}<span class="chip chip-rejected">{{ c.warnings }} defect(s)</span>{% endif %}
+            {% if c.project %}· {{ c.project }}{% endif %}
+        </p>
+        {{ c.svg | safe }}
+        <p class="small">
+            <a class="link" href="/graphs/{{ c.theorem_id }}">Details</a> ·
+            <a class="link" href="/graphs/{{ c.theorem_id }}.mermaid">Mermaid</a> ·
+            <a class="link" href="/graphs/{{ c.theorem_id }}.graphml">GraphML</a>
+        </p>
+    </section>
+    {% endfor %}
+</div>
+{% else %}
+<section class="panel empty-panel">
+    <p class="empty">No decomposed proofs stored yet.</p>
+    <p class="muted">Run an experiment task; every proof it decomposes gets a dependency graph here.</p>
+    <a class="btn" href="/projects">Go to projects</a>
+</section>
+{% endif %}
+{% endblock %}

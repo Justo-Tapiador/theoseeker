@@ -70,6 +70,24 @@ TheoSeeker therefore tags every dependency as `necessary`, `sufficient` or
 the prime suspects for weakening. This distinction is the difference between a
 promising intuition and a proof, and the system refuses to blur it.
 
+#### 3.1.1 Necessity by ablation (v0.2)
+
+For a candidate that can be validated, part of the necessity question has a
+mechanical answer. Drop one hypothesis $H_i$ and validate the weakened
+statement $H_1, \dots, H_{i-1}, H_{i+1}, \dots, H_n \Rightarrow T$:
+
+- if a **counterexample** $w$ is found — one that satisfies every remaining
+  hypothesis — then $H_i$ is *necessary* for $T$ as stated: $w$ is a proof that
+  the other hypotheses do not suffice;
+- if the weakened statement is **proven**, $H_i$ was *redundant*: a strictly
+  more general theorem holds;
+- otherwise the question stays open, and the hypothesis is recorded as
+  "possibly redundant" — no claim either way.
+
+This is exactly the retro-analysis question ("which conditions does this step
+*really* need?") answered by experiment rather than by introspection, and it
+produces the sharpest kind of evidence: a witness.
+
 ### 3.2 The domain is data, not a label
 
 Module 0 is not a tag. It conditions every other module: which concepts are
@@ -117,6 +135,25 @@ the engine of the cancellation is $a^2 - b^2 = (a-b)(a+b)$. The convergence on
 (sum of odds, difference of consecutive squares, ...) and suggests hunting for
 further closed forms that decompose the same way.
 
+### 4.3 Hypothesis-aware validation (v0.2)
+
+A refutation is only as good as its witness. TheoSeeker parses the decidable
+fragment of a candidate's hypotheses — sign, integrality, bounds, intervals,
+nonzero — and refuses any counterexample that violates them. The identity
+
+$$\sqrt{ab} = \sqrt{a}\,\sqrt{b}$$
+
+is *true* for positive $a, b$ and false in general; a validator that ignores
+the hypotheses "refutes" it at $a = b = -1$. TheoSeeker evaluates inside the
+hypothesis domain (positive rationals, here), feeds the assumptions to SymPy
+before simplifying, and reports *undecided* when simplification fails and no
+hypothesis-consistent witness exists — never a bare `False`.
+
+The same discipline applies to the reasoning engine's objections: only a
+high-confidence refutation counts, weaker objections are recorded and withhold
+"proven"; an equivalence requires a proof of each direction separately; and a
+statement that is merely ill-formed is *rejected*, not recorded as refuted.
+
 ## 5. Generative recursion
 
 A validated discovery is never the end of an investigation — it is a new object
@@ -153,7 +190,9 @@ Invariants the system enforces regardless of what the engine says:
    called it.
 2. A candidate becomes a theorem only after passing the validation gauntlet
    (structural → symbolic → numerical → adversarial → proof-chain), or Lean 4
-   kernel verification when available.
+   kernel verification when available. An equivalence needs both directions
+   proven; a candidate that merely resembles a known theorem is held for human
+   review instead of being recorded as a discovery.
 3. Convergence detection never uses textual similarity as proof of equivalence:
    only SymPy-canonicalized structural identity counts, and even textual
    "candidates" are flagged for review, not asserted.

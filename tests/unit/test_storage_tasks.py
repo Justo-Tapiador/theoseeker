@@ -111,5 +111,5 @@ class TestTaskState:
     def test_enum_members(self):
         assert {s.value for s in TaskState} == {
             "CREATED", "QUEUED", "RUNNING", "PAUSE_REQUESTED",
-            "PAUSED", "CANCELLED", "COMPLETED", "FAILED",
+            "PAUSED", "AWAITING_APPROVAL", "CANCELLED", "COMPLETED", "FAILED",
         }

@@ -23,10 +23,18 @@ logger = logging.getLogger(__name__)
 class TaskManager:
     """Owns every running research task in this process."""
 
-    def __init__(self, repository: Repository, engine_factory) -> None:
+    def __init__(
+        self, repository: Repository, engine_factory, *, require_approval_for: set[str] | None = None
+    ) -> None:
         self.repository = repository
         self.engine_factory = engine_factory  # project_id -> RecursiveDiscoveryEngine
+        self.require_approval_for = set(require_approval_for or ())
         self._threads: dict[str, threading.Thread] = {}
+
+    @property
+    def active_tasks(self) -> list[str]:
+        """Tasks whose worker thread is alive in this process."""
+        return [tid for tid, thread in self._threads.items() if thread.is_alive()]
 
     # --- lifecycle actions -----------------------------------------------------
 
@@ -45,9 +53,17 @@ class TaskManager:
             raise ValueError("task already running in this process")
 
         experiment = self.repository.get_experiment(task["experiment_id"])
+        if experiment is None:
+            raise ValueError("task belongs to a missing experiment")
         engine = self.engine_factory(experiment["project_id"])
 
-        worker = ResearchWorker(task_id, task["experiment_id"], self.repository, engine)
+        worker = ResearchWorker(
+            task_id,
+            task["experiment_id"],
+            self.repository,
+            engine,
+            require_approval_for=self.require_approval_for,
+        )
         thread = threading.Thread(target=worker.run, name=f"task-{task_id}", daemon=True)
         self._threads[task_id] = thread
         thread.start()
@@ -62,7 +78,7 @@ class TaskManager:
         task = self.repository.get_task(task_id)
         if task is None:
             raise KeyError(f"unknown task {task_id}")
-        if task["status"] == TaskState.PAUSED.value:
+        if task["status"] == TaskState.PAUSED.value and self.is_alive(task_id):
             self.repository.set_task_status(task_id, TaskState.RUNNING.value)
             self._log(task_id, "Task resumed")
             return self.repository.get_task(task_id)
@@ -92,6 +108,20 @@ class TaskManager:
             raise KeyError(f"unknown task {task_id}")
         thread = self._threads.get(task_id)
         task["alive_in_process"] = bool(thread and thread.is_alive())
+        return task
+
+    def decide(self, task_id: str, candidate_id: str, decision: str) -> dict[str, Any]:
+        """Record the user's approval/rejection of a pending candidate."""
+        task = self.repository.get_task(task_id)
+        if task is None:
+            raise KeyError(f"unknown task {task_id}")
+        if decision not in {"approve", "reject"}:
+            raise ValueError("decision must be 'approve' or 'reject'")
+        if not self.repository.set_candidate_approval(
+            candidate_id, "approved" if decision == "approve" else "rejected"
+        ):
+            raise KeyError(f"unknown candidate {candidate_id}")
+        self._log(task_id, f"Candidate {candidate_id} {decision}d by user")
         return task
 
     # --- helpers ------------------------------------------------------------------

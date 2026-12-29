@@ -4,6 +4,11 @@ The web UI is the control center, not the engine: routes validate input,
 call the repository/task manager, and render templates. Mathematical
 execution lives in the task manager's worker threads. The server binds
 to localhost only.
+
+v0.2: the engine factory goes through ``core.pipeline.build_engine`` so the
+web workbench enforces the same API budget as the CLI; supervised experiments
+gate their candidates behind human approval (``require_approval_for``); and
+the Graphs page exposes the proof dependency graphs.
 """
 
 from __future__ import annotations
@@ -18,11 +23,12 @@ from fastapi.templating import Jinja2Templates
 from theoseeker import __version__
 from theoseeker.core.config import Settings, load_settings
 from theoseeker.core.domain import registry as domain_registry
-from theoseeker.llm.factory import build_provider
+from theoseeker.core.pipeline import build_engine
 from theoseeker.storage.repository import Repository
 from theoseeker.task_manager.manager import TaskManager
 from theoseeker.web.routes import discover as discover_routes
 from theoseeker.web.routes import experiments as experiment_routes
+from theoseeker.web.routes import graphs as graph_routes
 from theoseeker.web.routes import projects as project_routes
 from theoseeker.web.routes import settings as settings_routes
 from theoseeker.web.routes import tasks as task_routes
@@ -38,25 +44,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the workbench application with all routes wired."""
     settings = settings or load_settings()
     repository = Repository(settings.storage.database_url)
+    if repository.migrations_applied:
+        logger.info("database migrated: %s", ", ".join(repository.migrations_applied))
 
     def engine_factory(project_id: str):
-        from theoseeker.discovery.recursive_engine import RecursiveDiscoveryEngine
-
         project = repository.get_project(project_id) or {}
-        provider = build_provider(settings, (project.get("config") or {}).get("llm") or {})
-        return RecursiveDiscoveryEngine(
-            provider=provider,
-            repository=repository,
-            input_dir=project.get("input_dir", "examples/real_analysis"),
-            domain=project.get("domain", ""),
-            max_candidates=settings.discovery.max_candidates_per_generation,
-            symbolic=settings.validation.symbolic,
-            numerical=settings.validation.numerical,
-            numerical_cases=settings.validation.numerical_cases,
-            lean=settings.validation.lean,
+        config = (project.get("config") or {}).get("llm") or {}
+        domain = project.get("domain", "")
+        input_dir = project.get("input_dir", "examples/real_analysis")
+        # Per-project LLM overrides win over the global settings.
+        effective = settings.model_copy(deep=True)
+        for key in ("family", "protocol", "model", "base_url"):
+            if config.get(key):
+                setattr(effective.llm, key, config[key])
+        engine, _budget = build_engine(
+            effective, repository=repository, input_dir=input_dir, domain=domain
         )
+        return engine
 
-    task_manager = TaskManager(repository, engine_factory)
+    task_manager = TaskManager(
+        repository,
+        engine_factory,
+        require_approval_for=set(settings.discovery.require_approval_for),
+    )
 
     app = FastAPI(title="TheoSeeker Workbench", version=__version__, docs_url="/api/docs")
     app.state.settings = settings
@@ -80,19 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/")
     async def dashboard(request: Request):
         stats = repository.stats()
-        recent_events: list[dict] = []
-        # most recent events across tasks
-        for project in repository.list_projects():
-            for experiment in repository.list_experiments(project["id"]):
-                for task in repository.list_tasks(experiment["id"]):
-                    events = repository.list_events(task["id"], limit=5)
-                    for e in events:
-                        e["project_name"] = project["name"]
-                        e["task_id"] = task["id"]
-                        recent_events.append(e)
-        recent_events = sorted(
-            recent_events, key=lambda e: e.get("created_at") or "", reverse=True
-        )[:8]
+        recent_events = repository.recent_events(limit=8)
         return templates.TemplateResponse(
             request,
             "dashboard.html",
@@ -107,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(experiment_routes.router)
     app.include_router(task_routes.router)
     app.include_router(discover_routes.router)
+    app.include_router(graph_routes.router)
     app.include_router(settings_routes.router)
 
     return app

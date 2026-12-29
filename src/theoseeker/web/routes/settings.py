@@ -2,9 +2,11 @@
 
 Two design rules:
 
-* API keys are write-only: the form accepts a key, the server stores it in the
-  process environment and settings object, and it is never echoed back to any
-  response (rendered values always show the empty key input).
+* API keys are write-only: the form accepts a key, the server keeps it in the
+  process environment only, and it is never echoed back to any response nor
+  written to disk (rendered values always show the empty key input).
+* Every other engine setting is persisted to ``data/settings.local.yaml`` so
+  it survives a restart (v0.1 kept it in memory only).
 * The live source of truth for "does this model work with my key?" is the
   provider itself: the ``Test connection`` button builds the exact provider
   the pipeline would use and performs one real round-trip.
@@ -80,10 +82,25 @@ async def update_llm_settings(
     settings.llm.max_tokens = max_tokens
 
     if api_key.strip():
-        # write-only: keep it in process env + settings, never in the DB.
+        # write-only: keep it in process env + settings, never on disk.
         env_name = catalog[family].get("env_key") or f"{family.upper()}_API_KEY"
         os.environ[env_name] = api_key.strip()
 
+    # v0.2: non-secret engine settings survive a restart (data/settings.local.yaml).
+    from theoseeker.core.config import save_local_settings
+
+    save_local_settings(
+        {
+            "llm": {
+                "family": family,
+                "protocol": settings.llm.protocol,
+                "model": settings.llm.model,
+                "base_url": settings.llm.base_url,
+                "temperature": settings.llm.temperature,
+                "max_tokens": settings.llm.max_tokens,
+            }
+        }
+    )
     return RedirectResponse("/settings", status_code=303)
 
 

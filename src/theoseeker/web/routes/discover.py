@@ -16,7 +16,10 @@ async def discoveries(request: Request):
         for d in repo.list_discoveries(project["id"]):
             d["project_name"] = project["name"]
             all_discoveries.append(d)
-    kinds: dict[str, list[dict]] = {"theorem": [], "conjecture": [], "refuted": [], "shared_node": []}
+    kinds: dict[str, list[dict]] = {
+        "theorem": [], "conjecture": [], "refuted": [], "rejected": [],
+        "shared_node": [], "equivalence": [], "weakening": [], "review": [],
+    }
     for d in all_discoveries:
         kinds.setdefault(d["kind"], []).append(d)
     candidates = []
@@ -33,6 +36,10 @@ async def discoveries(request: Request):
             "conjectures": kinds["conjecture"],
             "refuted": kinds["refuted"],
             "shared_nodes": kinds["shared_node"],
+            "rejected": kinds["rejected"],
+            "equivalences": kinds["equivalence"],
+            "weakenings": kinds["weakening"],
+            "reviews": kinds["review"],
             "candidates": candidates,
             "active": "discoveries",
         },

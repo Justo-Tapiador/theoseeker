@@ -19,10 +19,30 @@
         {% for h in discovery.detail.hypotheses %}<li>{{ h }}</li>{% endfor %}
     </ul>
     {% endif %}
+    {% if discovery.detail.witnesses %}
+    <h3>Counterexample (satisfies the hypotheses)</h3>
+    <ul class="hypotheses witnesses">
+        {% for w in discovery.detail.witnesses %}<li>{{ w }}</li>{% endfor %}
+    </ul>
+    {% endif %}
     {% if discovery.detail.refuted_by %}
     <h3>Refuted by</h3>
     <ul class="hypotheses">
         {% for r in discovery.detail.refuted_by %}<li>{{ r }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if discovery.detail.necessity %}
+    <h3>Hypothesis necessity</h3>
+    <p><span class="chip chip-{{ discovery.detail.necessity.status }}">{{ discovery.detail.necessity.status }}</span>
+       dropped: <code>{{ discovery.detail.necessity.dropped }}</code></p>
+    <p class="muted">{{ discovery.detail.necessity.evidence }}</p>
+    {% endif %}
+    {% if discovery.detail.directions %}
+    <h3>Directions of the equivalence</h3>
+    <ul class="hypotheses">
+        {% for d, ok in discovery.detail.directions.items() %}
+        <li>{{ d }}: {% if ok %}<span class="status status-proven">proven</span>{% else %}<span class="status status-unverified">open</span>{% endif %}</li>
+        {% endfor %}
     </ul>
     {% endif %}
 </section>

@@ -2,7 +2,7 @@
 {% block title %}Discoveries{% endblock %}
 {% block content %}
 <h1>Discoveries</h1>
-<p class="subtitle">Everything TheoSeeker has produced: shared structures, conjectures, refuted candidates and validated theorems, with full provenance.</p>
+<p class="subtitle">Everything TheoSeeker has produced: shared structures, conjectures, refutations, hypothesis necessity and validated theorems — with full provenance and evidence.</p>
 
 <section class="panel">
     <h2>Validated theorems <span class="count">{{ theorems|length }}</span></h2>
@@ -12,12 +12,29 @@
         <li>
             <span class="chip chip-theorem">theorem</span>
             <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
-            <span class="muted small">· gen {{ d.generation }} · {{ d.project_name }}</span>
+            <span class="muted small">· {{ d.detail.proof_origin or 'engine' }}-verified · gen {{ d.generation }} · {{ d.project_name }}</span>
         </li>
         {% endfor %}
     </ul>
     {% else %}
     <p class="empty">No validated theorems yet.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Hypothesis necessity <span class="count">{{ weakenings|length }}</span></h2>
+    {% if weakenings %}
+    <ul class="discovery-list">
+        {% for d in weakenings %}
+        <li>
+            <span class="chip chip-{{ d.detail.necessity.status }}">{{ d.detail.necessity.status }}</span>
+            <a class="link" href="/discoveries/{{ d.id }}">{{ d.detail.necessity.dropped }}</a>
+            <span class="muted small">— {{ d.detail.necessity.evidence }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">When a hypothesis-weakening variant is refuted, the dropped hypothesis is <em>necessary</em>; when the variant is proven, the hypothesis was <em>redundant</em>. Results appear here.</p>
     {% endif %}
 </section>
 
@@ -29,12 +46,14 @@
         <li>
             <span class="chip chip-conjecture">conjecture</span>
             <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
-            <span class="muted small">· gen {{ d.generation }} · {{ d.project_name }}</span>
+            <span class="muted small">· gen {{ d.generation }} · {{ d.project_name }}
+                {% if d.detail.objections %}· {{ d.detail.objections|length }} reviewer objection(s){% endif %}
+                {% if d.detail.direction %}· {{ d.detail.direction }} direction{% endif %}</span>
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    <p class="empty">No open conjectures. Candidates that fail validation become refutations; candidates that pass become theorems.</p>
+    <p class="empty">No open conjectures. Candidates refuted with a witness become refutations; candidates with a complete proof become theorems; everything else stays here.</p>
     {% endif %}
 </section>
 
@@ -46,12 +65,63 @@
         <li>
             <span class="chip chip-refuted">refuted</span>
             <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
+            <span class="muted small">· gen {{ d.generation }}{% if d.detail.witnesses %} · witness: {{ d.detail.witnesses[0][:90] }}{% endif %}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Nothing refuted so far. A refutation always carries its counterexample.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Rejected as ill-formed <span class="count">{{ rejected|length }}</span></h2>
+    {% if rejected %}
+    <ul class="discovery-list">
+        {% for d in rejected %}
+        <li>
+            <span class="chip chip-rejected">rejected</span>
+            <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
             <span class="muted small">· gen {{ d.generation }}</span>
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    <p class="empty">Nothing refuted so far.</p>
+    <p class="empty">Ill-formed statements are rejected, never recorded as refutations.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Held for review — near-duplicates of known results <span class="count">{{ reviews|length }}</span></h2>
+    {% if reviews %}
+    <ul class="discovery-list">
+        {% for d in reviews %}
+        <li>
+            <span class="chip chip-review">review</span>
+            <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
+            <span class="muted small">· {{ d.detail.novelty }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Validated candidates that closely resemble a known theorem wait here for a human decision instead of being recorded as discoveries.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Symbolic equivalences <span class="count">{{ equivalences|length }}</span></h2>
+    {% if equivalences %}
+    <ul class="discovery-list">
+        {% for d in equivalences %}
+        <li>
+            <span class="chip chip-equivalence">equivalence</span>
+            <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
+            <span class="muted small">· gen {{ d.generation }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Theorems whose statements are the same symbolic identity appear here.</p>
     {% endif %}
 </section>
 
@@ -61,9 +131,9 @@
     <ul class="discovery-list">
         {% for d in shared_nodes %}
         <li>
-            <span class="chip chip-shared_node">node</span>
+            <span class="chip chip-shared_node">{{ d.detail.evidence or 'node' }}</span>
             <a class="link" href="/discoveries/{{ d.id }}">{{ d.title[:100] }}</a>
-            <span class="muted small">· gen {{ d.generation }}</span>
+            <span class="muted small">· {{ d.detail.appeared_in|length }} proof(s) · gen {{ d.generation }}</span>
         </li>
         {% endfor %}
     </ul>
@@ -77,13 +147,22 @@
     {% if candidates %}
     <div class="table-wrap">
         <table class="table">
-            <thead><tr><th>Candidate</th><th>Level</th><th>Status</th><th>Project</th></tr></thead>
+            <thead><tr><th>Candidate</th><th>Level</th><th>Validation</th><th>Approval</th><th>Evidence</th><th>Project</th></tr></thead>
             <tbody>
                 {% for c in candidates %}
                 <tr>
-                    <td>{{ c.statement[:100] }}</td>
+                    <td>{{ c.statement[:100] }}
+                        {% if c.weakening_of %}<div class="muted small">weakening of {{ c.weakening_of }}</div>{% endif %}
+                        {% if c.direction %}<div class="muted small">{{ c.direction }} direction</div>{% endif %}
+                    </td>
                     <td><span class="chip">{{ c.generalization_level }}</span></td>
-                    <td><span class="status status-{{ c.validation_status }}">{{ c.validation_status }}</span></td>
+                    <td><span class="status status-{{ c.validation_status }}">{{ c.validation_status }}</span>
+                        {% if c.proof_origin %}<div class="muted small">{{ c.proof_origin }}-verified</div>{% endif %}</td>
+                    <td><span class="chip chip-{{ c.approval_status }}">{{ c.approval_status }}</span></td>
+                    <td class="muted small">
+                        {% if c.witnesses %}witness: {{ c.witnesses[0][:80] }}{% endif %}
+                        {% if c.objections %}{{ c.objections|length }} objection(s){% endif %}
+                    </td>
                     <td class="muted">{{ c.project_name }}</td>
                 </tr>
                 {% endfor %}

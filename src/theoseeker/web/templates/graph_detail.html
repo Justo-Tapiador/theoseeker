@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Graph · {{ theorem.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>{{ theorem.name }}</h1>
+        <p class="subtitle">
+            <span class="chip chip-{{ theorem.status.value }}">{{ theorem.status.value }}</span>
+            {% if theorem.domain %}<span class="chip">{{ theorem.domain }}</span>{% endif %}
+            · {{ graph.graph.number_of_nodes() }} nodes · {{ graph.graph.number_of_edges() }} edges ·
+            {% if graph.is_dag() %}<span class="status status-proven">acyclic</span>{% else %}<span class="status status-failed">cyclic</span>{% endif %}
+        </p>
+    </div>
+    <div>
+        <a class="btn btn-ghost" href="/graphs">← All graphs</a>
+        <a class="btn" href="/graphs/{{ theorem.theorem_id }}.mermaid">Mermaid</a>
+        <a class="btn" href="/graphs/{{ theorem.theorem_id }}.graphml">GraphML</a>
+    </div>
+</div>
+
+<section class="panel">
+    <h2>Dependency graph</h2>
+    <p class="muted small">{{ theorem.statement }}</p>
+    {{ svg | safe }}
+</section>
+
+<div class="two-col">
+    <section class="panel">
+        <h2>Nodes</h2>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Node</th><th>Role</th><th>Statement</th><th>Needs</th><th>Depth</th></tr></thead>
+                <tbody>
+                {% for r in rows %}
+                <tr>
+                    <td class="mono">{{ r.id }}{% if r.shared %} <span class="chip chip-shared_node" title="shared with other proofs">shared</span>{% endif %}</td>
+                    <td><span class="chip">{{ r.role }}</span></td>
+                    <td>{{ r.statement }}</td>
+                    <td class="mono muted">{{ r.needs|join(', ') or '—' }}</td>
+                    <td>{{ r.depth }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel">
+        <h2>Decomposition report</h2>
+        <h3>Missing justifications / defects</h3>
+        {% if proof.missing_justifications %}
+        <ul class="hypotheses">{% for m in proof.missing_justifications %}<li>{{ m }}</li>{% endfor %}</ul>
+        {% else %}<p class="muted">None reported.</p>{% endif %}
+        <h3>Open questions</h3>
+        {% if proof.open_questions %}
+        <ul class="hypotheses">{% for q in proof.open_questions %}<li>{{ q }}</li>{% endfor %}</ul>
+        {% else %}<p class="muted">None.</p>{% endif %}
+        {% if graph.warnings %}
+        <h3>Graph warnings</h3>
+        <ul class="hypotheses">{% for w in graph.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+        {% endif %}
+        <h3>Hypotheses of the theorem</h3>
+        {% if theorem.hypotheses %}
+        <ul class="hypotheses">{% for h in theorem.hypotheses %}
+            <li>{{ h.text }} <span class="muted small">({% if h.necessary %}necessary{% else %}not shown necessary{% endif %})</span></li>{% endfor %}</ul>
+        {% else %}<p class="muted">None stated.</p>{% endif %}
+    </section>
+</div>
+{% endblock %}

@@ -29,6 +29,16 @@ class ExperimentReport:
     validated: list[dict[str, Any]] = field(default_factory=list)
     refuted: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
+    # v0.2 evidence
+    conjectures: list[dict[str, Any]] = field(default_factory=list)
+    rejected: list[dict[str, Any]] = field(default_factory=list)  # ill-formed, not refuted
+    review: list[dict[str, Any]] = field(default_factory=list)  # proven but near-duplicates of known results
+    weakened: list[dict[str, Any]] = field(default_factory=list)  # hypothesis-ablation variants
+    directional: list[dict[str, Any]] = field(default_factory=list)  # implications split from iff
+    equivalences: list[list[str]] = field(default_factory=list)
+    hypothesis_necessity: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    budget_exhausted: bool = False
+    budget: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -41,6 +51,15 @@ class ExperimentReport:
             "candidates": self.candidates,
             "validated": self.validated,
             "refuted": self.refuted,
+            "conjectures": self.conjectures,
+            "rejected": self.rejected,
+            "review": self.review,
+            "weakened": self.weakened,
+            "directional": self.directional,
+            "equivalences": self.equivalences,
+            "hypothesis_necessity": self.hypothesis_necessity,
+            "budget_exhausted": self.budget_exhausted,
+            "budget": self.budget,
             "events": self.events,
         }
 
@@ -54,10 +73,16 @@ class ExperimentReport:
             f"Generations run: {self.generations_run}",
             f"Theorems analysed: {len(self.theorems_analysed)}",
             f"Shared structures detected: {len(self.shared_nodes_found)}",
+            f"Equivalence classes: {len(self.equivalences)}",
             f"Generalization candidates: {len(self.candidates)}",
+            f"Hypothesis-weakening variants: {len(self.weakened)}",
             f"Refuted candidates: {len(self.refuted)}",
+            f"Rejected as ill-formed: {len(self.rejected)}",
+            f"Open conjectures: {len(self.conjectures)}",
             f"Validated results: {len(self.validated)}",
         ]
+        if self.budget_exhausted:
+            lines.append("API budget exhausted: generation stopped early, partial results kept")
         return "\n".join(lines)
 
     def to_markdown(self) -> str:
@@ -89,6 +114,13 @@ class ExperimentReport:
             out.append("*No convergences were detected.*")
         out.append("")
 
+        if self.equivalences:
+            out.append("## Symbolic equivalences detected")
+            out.append("")
+            for group in self.equivalences:
+                out.append(f"- {', '.join(group)} state the same identity")
+            out.append("")
+
         out.append("## Generalization candidates")
         out.append("")
         if self.candidates:
@@ -110,27 +142,88 @@ class ExperimentReport:
             out.append("*No candidates were generated.*")
             out.append("")
 
+        if self.directional:
+            out.append("## Implications split from equivalences")
+            out.append("")
+            for item in self.directional:
+                mark = "proven" if item.get("validation_status") == "proven" else "open"
+                out.append(f"- `{item.get('direction')}` ({mark}): {item.get('statement')}")
+            out.append("")
+
         out.append("## Validated results")
         out.append("")
         if self.validated:
             for item in self.validated:
-                out.append(f"- **{item.get('name', '')}**: {item.get('statement', '')}")
+                origin = item.get("proof_origin") or "engine"
+                out.append(f"- **{item.get('statement', '')[:120]}** ({origin}-verified)")
+                if item.get("hypotheses"):
+                    out.append(f"  - Hypotheses: {'; '.join(item['hypotheses'])}")
                 out.append(f"  - Sources: {', '.join(item.get('sources', []) or []) or 'n/a'}")
                 out.append("")
         else:
             out.append("*No candidate reached validated status in this run.*")
             out.append("")
 
+        out.append("## Open conjectures")
+        out.append("")
+        if self.conjectures:
+            for item in self.conjectures:
+                out.append(f"- `{item.get('status')}`: {item.get('statement', '')}")
+                for objection in item.get("objections", []) or []:
+                    out.append(f"  - reviewer objection: {objection}")
+        else:
+            out.append("*No candidate remained open.*")
+        out.append("")
+
         out.append("## Refuted candidates")
         out.append("")
         if self.refuted:
             for item in self.refuted:
-                out.append(f"- {item.get('statement', '')}")
+                note = " (hypothesis-weakening variant)" if item.get("weakening_of") else ""
+                out.append(f"- {item.get('statement', '')}{note}")
+                for witness in item.get("witnesses", []) or []:
+                    out.append(f"  - counterexample: {witness}")
                 for reason in item.get("refuted_by", []) or []:
-                    out.append(f"  - refuted by: {reason}")
+                    if not reason.startswith("numerical counterexample"):
+                        out.append(f"  - refuted by: {reason}")
         else:
             out.append("*Nothing was refuted.*")
         out.append("")
+
+        if self.review:
+            out.append("## Validated, but held for review as near-duplicates of known results")
+            out.append("")
+            for item in self.review:
+                out.append(f"- {item.get('statement', '')}")
+                out.append(f"  - {item.get('reason', '')}")
+            out.append("")
+
+        if self.rejected:
+            out.append("## Rejected as ill-formed")
+            out.append("")
+            for item in self.rejected:
+                out.append(f"- {item.get('statement', '')} — {'; '.join(item.get('notes', []))}")
+            out.append("")
+
+        if self.hypothesis_necessity:
+            out.append("## Hypothesis necessity (learned by weakening)")
+            out.append("")
+            for records in self.hypothesis_necessity.values():
+                for rec in records:
+                    out.append(
+                        f"- `{rec.get('dropped', '')}` — **{rec.get('status')}**: {rec.get('evidence', '')}"
+                    )
+            out.append("")
+
+        if self.budget:
+            out.append("## API budget")
+            out.append("")
+            out.append(f"- Calls used: {self.budget.get('calls', 0)} of {self.budget.get('max_calls')}")
+            used = self.budget.get("prompt_tokens", 0) + self.budget.get("completion_tokens", 0)
+            out.append(f"- Tokens used: {used} of {self.budget.get('max_tokens')}")
+            if self.budget_exhausted:
+                out.append("- **Budget exhausted** — the run stopped at a checkpoint; partial results kept.")
+            out.append("")
         return "\n".join(out)
 
     def save(self, output_dir: str | Path, formats: list[str] | None = None) -> list[Path]:

@@ -29,7 +29,8 @@ def main() -> None:
     print(f"\n  TheoSeeker workbench → http://{host}:{port}\n")
     print("  - Dark-themed local UI: create projects, run experiments, steer research")
     print("  - OpenAPI docs:        /api/docs")
-    print("  - Mock provider works with no API key; configure DeepSeek in Settings\n")
+    print("  - Mock provider works with no API key; configure your engine in Settings")
+    print("  - Graphs page: /graphs   |  OpenAPI docs: /api/docs\n")
     uvicorn.run(app, host=host, port=port, log_level="info")
 
 

@@ -2,7 +2,7 @@
 {% block title %}Settings{% endblock %}
 {% block content %}
 <h1>Settings</h1>
-<p class="subtitle">Global configuration. Project settings may override these per project.</p>
+<p class="subtitle">Global configuration. Project settings may override these per project. Engine settings saved here are persisted to <code>data/settings.local.yaml</code>.</p>
 
 <section class="panel">
     <h2>Reasoning engine</h2>
@@ -84,6 +84,12 @@
             ({{ settings.validation.numerical_cases }} cases)</li>
         <li>Lean 4 formal verification: <strong>{{ 'on' if settings.validation.lean else 'off' }}</strong> —
             requires a local Lean + Mathlib installation</li>
+        <li>Hypothesis weakening (ablation): <strong>{{ 'on' if settings.discovery.hypothesis_weakening else 'off' }}</strong>
+            ({{ settings.discovery.max_weakened_variants }} variants per candidate)</li>
+        <li>Reviewer objections withhold “proven”: <strong>{{ 'on' if settings.validation.objections_block_proof else 'off' }}</strong></li>
+        <li>API budget: <strong>{{ settings.discovery.api_budget_calls or 'unlimited' }}</strong> calls,
+            <strong>{{ settings.discovery.api_budget_tokens or 'unlimited' }}</strong> tokens</li>
+        <li>Supervised mode requires approval for: <strong>{{ settings.discovery.require_approval_for|join(', ') or 'nothing' }}</strong></li>
     </ul>
     <p class="hint">Also configurable per project and in <code>config/settings.yaml</code>.</p>
 </section>

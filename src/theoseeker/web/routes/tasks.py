@@ -29,6 +29,11 @@ async def task_monitor(request: Request, task_id: str):
     experiment = repo.get_experiment(task["experiment_id"])
     project = repo.get_project(experiment["project_id"]) if experiment else None
     events = repo.list_events(task_id, limit=100)
+    pending = []
+    if task["status"] == "AWAITING_APPROVAL" and project:
+        pending = repo.list_candidates(
+            project_id=project["id"], approval_status="pending"
+        )
     return request.app.state.templates.TemplateResponse(
         request,
         "task_monitor.html",
@@ -38,9 +43,36 @@ async def task_monitor(request: Request, task_id: str):
             "experiment": experiment,
             "project": project,
             "events": events,
+            "pending": pending,
             "active": "projects",
         },
     )
+
+
+@router.post("/tasks/{task_id}/candidates/{candidate_id}/{decision}")
+async def decide_candidate(request: Request, task_id: str, candidate_id: str, decision: str):
+    """Approve or reject a candidate the task is waiting on (supervised mode)."""
+    if decision not in {"approve", "reject"}:
+        raise HTTPException(400, "decision must be approve or reject")
+    try:
+        request.app.state.task_manager.decide(task_id, candidate_id, decision)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return RedirectResponse(f"/tasks/{task_id}", status_code=303)
+
+
+@router.get("/api/tasks/{task_id}/pending")
+async def pending_candidates_api(request: Request, task_id: str):
+    repo = request.app.state.repository
+    task = repo.get_task(task_id)
+    if task is None:
+        raise HTTPException(404, "unknown task")
+    experiment = repo.get_experiment(task["experiment_id"])
+    if experiment is None:
+        raise HTTPException(404, "unknown experiment")
+    return repo.list_candidates(project_id=experiment["project_id"], approval_status="pending")
 
 
 @router.post("/tasks/{task_id}/start")

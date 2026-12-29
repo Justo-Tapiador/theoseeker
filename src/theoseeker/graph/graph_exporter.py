@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from io import StringIO
 from pathlib import Path
+from typing import Any
 
 import networkx as nx
 
@@ -16,9 +18,28 @@ def to_json(graph: ProofGraph) -> dict:
 
 
 def to_graphml(graph: ProofGraph, path: str | Path) -> Path:
-    """Write a GraphML file importable in Gephi / yEd / Cytoscape."""
-    nx.write_graphml(graph.graph, str(path))
+    """Write a GraphML file importable in Gephi / yEd / Cytoscape.
+
+    GraphML attributes must be scalars: list/dict node attributes (roles,
+    domains, conditions) are serialized as JSON strings, and booleans kept.
+    """
+    exportable = nx.DiGraph()
+    for node_id, data in graph.graph.nodes(data=True):
+        exportable.add_node(node_id, **dict(_graphml_value(k, v) for k, v in data.items()))
+    for source, target, data in graph.graph.edges(data=True):
+        exportable.add_edge(source, target, **dict(_graphml_value(k, v) for k, v in data.items()))
+    nx.write_graphml(exportable, str(path))
     return Path(path)
+
+
+def _graphml_value(key: str, value) -> tuple[str, Any]:
+    if isinstance(value, (list, dict)):
+        return key, json.dumps(value, ensure_ascii=False)
+    if isinstance(value, bool):
+        return key, value
+    if isinstance(value, (int, float)):
+        return key, value
+    return key, str(value)
 
 
 def to_mermaid(graph: ProofGraph, *, direction: str = "BT") -> str:

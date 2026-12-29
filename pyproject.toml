@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "theoseeker"
-version = "0.1.0"
+version = "0.2.0"
 description = "AI-assisted discovery of mathematical theorems by reverse engineering of proofs"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,10 +26,12 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Mathematics",
 ]
 dependencies = [
     "openai>=1.30",
+    "httpx>=0.27",  # runtime dependency of the Anthropic Messages protocol client
     "pydantic>=2.0",
     "python-dotenv>=1.0",
     "networkx>=3.0",

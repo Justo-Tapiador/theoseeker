@@ -67,3 +67,22 @@ construction proves the cases 3 (mod 4) and 2 (mod 3) but fails for the classes
 arithmetic progressions, and to quadratic-residue arguments (a prime divisor
 of m^2 + 1 is 2 or congruent to 1 mod 4) as the missing tool for the
 complementary classes.
+
+## What the offline demo shows (v0.2)
+
+`MockLLM` is domain-aware: it returns the decomposition each of these proofs
+actually has, so `python scripts/demo_offline.py` exhibits genuine convergences
+and every validation outcome without any API key:
+
+- the three compactness proofs share the lemma *"a bounded sequence in a
+  compact metric space has a convergent subsequence"*; the proposed
+  characterization of compactness is proven in the `forward` direction and its
+  converse is left open (the mock declines to fake the diagonal argument);
+- the sum-of-odds proof expands `k^2 - (k-1)^2` while the difference-of-squares
+  proof factors it — one identity written two ways, recognised as one node;
+  the identity `sum k^3 = (n(n+1)/2)^2` is verified symbolically, the false
+  `sum k^2 = (n(n+1)/2)^2` is refuted with the witness `n = 2`;
+- the four Euclid-type proofs all cite *"every integer n >= 2 has a prime
+  divisor"*; the restatement of that lemma is caught by the novelty check and
+  held for review, the 1 (mod 4) claim stays a conjecture (incomplete proof),
+  and the false 3 (mod 4) claim is refuted.

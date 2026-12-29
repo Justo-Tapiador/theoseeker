@@ -27,19 +27,22 @@ llm:
 discovery:
   max_generations: 3
   max_candidates_per_generation: 8
-  api_budget_calls: 500
-  api_budget_tokens: 4000000
+  api_budget_calls: 500        # v0.2: enforced; the run stops at a checkpoint when reached (null = unlimited)
+  api_budget_tokens: 4000000   # v0.2: enforced (null = unlimited)
   autonomy_mode: supervised   # automatic | supervised | exploratory | guided
   require_approval_for:       # stages requiring human approval in supervised mode
     - generalization
     - new_generation
+  hypothesis_weakening: true   # v0.2: ablate hypotheses; refuted variant => hypothesis necessary
+  max_weakened_variants: 3     # v0.2: weakened variants validated per candidate
 
 validation:
   symbolic: true
   numerical: true
-  numerical_cases: 64
+  numerical_cases: 64         # v0.2: points are drawn from the hypothesis domain (positive integers, ...)
   lean: false                 # requires local Lean 4 + Mathlib installation
   lean_timeout_seconds: 600
+  objections_block_proof: true # v0.2: reviewer objections (confidence < high) withhold "proven"
 
 graph:
   semantic_matching: true      # canonicalize formulas with SymPy before comparing nodes

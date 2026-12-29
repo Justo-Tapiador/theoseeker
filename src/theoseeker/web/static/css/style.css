@@ -405,3 +405,42 @@ details.new-experiment summary {
   .brand-sub { display: none; }
   .form-row { grid-template-columns: 1fr; }
 }
+
+/* ---- v0.2: graphs, approvals, new chips ---------------------------------- */
+
+.graph-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 16px;
+}
+
+.graph-card { overflow: hidden; }
+.graph-card h2 { margin-bottom: 4px; }
+.proof-graph { display: block; margin-top: 8px; }
+.proof-graph .node:hover rect { stroke-width: 2.4; }
+
+.panel-approval { border-color: var(--amber); }
+.approval-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin: 10px 0;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.approval-text { flex: 1 1 360px; }
+
+.chip-necessary, .chip-symbolic { color: var(--green); border-color: var(--green); }
+.chip-redundant, .chip-possibly_redundant, .chip-unknown { color: var(--amber); border-color: var(--amber); }
+.chip-rejected, .chip-superseded { color: var(--red); border-color: var(--red); }
+.chip-review, .chip-equivalence, .chip-pending { color: var(--blue); border-color: var(--blue); }
+.chip-approved { color: var(--green); border-color: var(--green); }
+.chip-not_required { color: var(--text-muted); }
+.status-malformed { color: var(--red); }
+.status-awaiting_approval { color: var(--amber); }
+.status-structural_ok, .status-symbolic_ok, .status-numerically_tested { color: var(--blue); }
+.witnesses li { color: var(--red); }
+.stat-value.status-awaiting_approval { font-size: 0.8rem; word-break: break-all; line-height: 1.2; }

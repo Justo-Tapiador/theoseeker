@@ -11,7 +11,7 @@
         </p>
     </div>
     <form method="post" action="/projects/{{ project.id }}/delete" class="inline-form"
-          onsubmit="return confirm('Delete this project and all its experiments? Discoveries stored in the global knowledge base are preserved.')">
+          onsubmit="return confirm('Delete this project with all its experiments, tasks, candidates, theorems and discoveries? This cannot be undone.')">
         <button class="btn btn-danger" type="submit">Delete project</button>
     </form>
 </div>
@@ -70,6 +70,12 @@
 </section>
 
 <section class="panel">
+    <h2>Proof graphs</h2>
+    <p class="muted">Dependency graphs of every decomposed proof, with convergence nodes highlighted.
+        <a class="link" href="/graphs">Open the Graphs page →</a></p>
+</section>
+
+<section class="panel">
     <h2>Discovery ledger</h2>
     {% if discoveries %}
     <div class="table-wrap">
@@ -101,6 +107,11 @@
             <span class="chip chip-{{ t.status.value }}">{{ t.status.value }}</span>
             <strong>{{ t.name }}</strong>
             <span class="muted">— {{ t.statement }}</span>
+            {% if t.hypotheses %}
+            <div class="muted small">hypotheses:
+                {% for h in t.hypotheses %}<span class="chip {% if h.necessary %}chip-necessary{% else %}chip-redundant{% endif %}" title="{{ 'necessary' if h.necessary else 'not shown necessary' }}">{{ h.text }}</span>{% endfor %}
+            </div>
+            {% endif %}
         </li>
         {% endfor %}
     </ul>

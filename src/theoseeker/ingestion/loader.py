@@ -75,13 +75,18 @@ def proof_from_dict(data: dict[str, Any]) -> Proof:
         )
         for i, s in enumerate(data.get("steps", []))
     ]
+    kwargs: dict[str, Any] = {}
+    if data.get("proof_id"):
+        # Only pass an explicit id; the model generates one otherwise (passing
+        # None explicitly would fail validation).
+        kwargs["proof_id"] = data["proof_id"]
     return Proof(
-        proof_id=data.get("proof_id") or None,
         theorem_id=data["theorem_id"],
         original_text=data.get("original_text", ""),
         steps=steps,
         missing_justifications=list(data.get("missing_justifications", [])),
         open_questions=list(data.get("open_questions", [])),
+        **kwargs,
     )
 
 
@@ -167,7 +172,9 @@ def _proof_text_from_markdown(text: str) -> str:
     return matches[-1].group(1).strip()
 
 
-_PROOF_FILE_RE = re.compile(r"proof", re.IGNORECASE)
+# "euclid_infinitude_proof", "proof_of_x", "proofs" — but not "disproof_of_x.md"
+# standing alone as a theorem file is unlikely; the word must start a token.
+_PROOF_FILE_RE = re.compile(r"(?:^|[_\- ])proof", re.IGNORECASE)
 
 
 def load_library(input_dir: str | Path) -> tuple[list[Theorem], list[Proof]]:
@@ -203,9 +210,8 @@ def load_library(input_dir: str | Path) -> tuple[list[Theorem], list[Proof]]:
                     raise IngestionError(f"{path}: item is neither a theorem nor a proof")
         elif path.suffix == ".md":
             text = path.read_text(encoding="utf-8")
-            is_proof_file = (
-                _PROOF_FILE_RE.search(path.stem)
-                or (path.parent.name.lower() == "proofs" and _proof_text_from_markdown(text))
+            is_proof_file = _PROOF_FILE_RE.search(path.stem) or (
+                path.parent.name.lower() == "proofs" and _proof_text_from_markdown(text)
             )
             if is_proof_file:
                 header = _MD_HEADER_RE.search(text)

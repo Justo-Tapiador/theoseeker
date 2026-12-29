@@ -19,7 +19,17 @@ These matter more than style:
    import a concrete provider, and no engine response is trusted without schema
    validation.
 5. **Novelty check.** A theorem already in the library must never be recorded
-   as a new discovery, however it was re-derived.
+   as a new discovery, however it was re-derived. Candidates that merely
+   resemble a known theorem are held for review (`review` entries), not
+   recorded as theorems.
+6. **Refutations carry a witness that satisfies the hypotheses.** No level may
+   mark a candidate `refuted` without a concrete counterexample consistent with
+   every parsed hypothesis; when none is found, the verdict is *undecided*.
+7. **Ill-formed is not false.** Structural failures are `malformed` (rejected)
+   and never enter the ledger as refutations.
+8. **Equivalences are proven per direction.** An `iff` candidate is `proven`
+   only with a complete proof of each implication; one direction yields that
+   implication as a theorem and leaves the converse open.
 
 ## Development setup
 
@@ -60,7 +70,11 @@ tests that need a real API key cannot run in CI and will be rejected.
 - **New domains** in `config/domains.yaml` with a curated concept list.
 - **Symbolic verification fragments**: extend `verification/symbolic.py` to
    decide more statement families with SymPy (each new fragment needs tests
-   proving both directions: accepted identities and rejected non-identities).
+   proving both directions: accepted identities and rejected non-identities,
+   the latter with a hypothesis-consistent witness).
+- **Hypothesis constraints**: teach `verification/hypotheses.py` to parse more
+  prose conditions (divisibility, primes, monotonicity...) so the checkers can
+  honour them; a constraint the checker cannot parse is simply ignored.
 - **Lean 4 bridge**: richer statement translation in `verification/lean_bridge.py`.
 - **Semantic node matching**: anything that improves convergence detection
    beyond canonicalization, as long as it respects rule 2.

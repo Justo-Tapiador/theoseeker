@@ -9,6 +9,6 @@ generalizations — new theorems nobody conjectured yet.
 The LLM is a pluggable reasoning engine, never the arbiter of mathematical truth.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = ["__version__"]

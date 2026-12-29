@@ -51,10 +51,10 @@ class NodeRole(str, Enum):
 class TheoremStatus(str, Enum):
     """Lifecycle of a theorem inside the knowledge base."""
 
-    KNOWN = "known"            # imported from the starting library
+    KNOWN = "known"  # imported from the starting library
     DISCOVERED = "discovered"  # produced by TheoSeeker and validated
-    CANDIDATE = "candidate"    # conjecture, not yet validated
-    REFUTED = "refuted"        # counterexample found
+    CANDIDATE = "candidate"  # conjecture, not yet validated
+    REFUTED = "refuted"  # counterexample found
 
 
 class ValidationStatus(str, Enum):
@@ -64,8 +64,9 @@ class ValidationStatus(str, Enum):
     STRUCTURAL_OK = "structural_ok"
     SYMBOLIC_OK = "symbolic_ok"
     NUMERICALLY_TESTED = "numerically_tested"
-    REFUTED = "refuted"
-    PROVEN = "proven"
+    REFUTED = "refuted"  # a concrete counterexample satisfying the hypotheses
+    PROVEN = "proven"  # engine-verified proof chain (or Lean kernel, see proof_origin)
+    MALFORMED = "malformed"  # ill-formed statement: rejected, *not* mathematically refuted
 
 
 class MathematicalDomain(BaseModel):
@@ -97,6 +98,7 @@ class Theorem(BaseModel):
     generation: int = 0
     sources: list[str] = Field(default_factory=list)  # genealogy: theorem_ids of the origins
     created_at: float = Field(default_factory=_now)
+    project_id: str | None = None  # set by the repository when loading from a project
 
     @property
     def hypothesis_texts(self) -> list[str]:
@@ -125,9 +127,17 @@ class SharedNode(BaseModel):
     """A node where independent proofs converge — a generalization seed."""
 
     text: str
-    canonical_form: str = ""  # SymPy-canonicalized form when computable
+    canonical_form: str = ""  # canonical key of the statement
     roles: list[NodeRole] = Field(default_factory=list)
     appeared_in: list[str] = Field(default_factory=list)  # theorem_ids
+    # "symbolic": SymPy-canonicalized identity (structural evidence);
+    # "textual": normalized prose agreement (review candidate only).
+    evidence: str = "textual"
+    node_ids: dict[str, list[str]] = Field(default_factory=dict)  # theorem_id -> node ids
+
+    @property
+    def is_structural(self) -> bool:
+        return self.evidence == "symbolic" or self.canonical_form.startswith("sym:")
 
 
 class ConvergenceReport(BaseModel):
@@ -156,6 +166,11 @@ class GeneralizationCandidate(BaseModel):
     is_new_theorem: bool = False
     provenance: dict[str, Any] = Field(default_factory=dict)
     created_at: float = Field(default_factory=_now)
+    # v0.2 bookkeeping
+    approval_status: str = "not_required"  # pending | approved | rejected | not_required
+    parent_candidate_id: str | None = None  # derived (weakened / directional) candidate
+    weakening_of: str | None = None  # hypothesis-weakening variant: the source candidate id
+    direction: str = ""  # forward | backward for a directional split of an iff statement
 
 
 class ValidationResult(BaseModel):
@@ -172,6 +187,11 @@ class ValidationResult(BaseModel):
     lean_status: str | None = None  # None = not attempted
     status: ValidationStatus = ValidationStatus.UNVERIFIED
     notes: list[str] = Field(default_factory=list)
+    # v0.2 evidence
+    witnesses: list[str] = Field(default_factory=list)  # concrete counterexample points
+    objections: list[str] = Field(default_factory=list)  # unresolved reviewer objections
+    directions: dict[str, bool] = Field(default_factory=dict)  # iff statement: per-direction proof
+    proof_origin: str = ""  # engine | lean (who verified the proof chain)
 
     @property
     def is_proven(self) -> bool:
@@ -205,3 +225,9 @@ class GenerationResult(BaseModel):
     validated_theorem_ids: list[str] = Field(default_factory=list)
     refuted_candidate_ids: list[str] = Field(default_factory=list)
     events: list[DiscoveryEvent] = Field(default_factory=list)
+    # v0.2
+    validations: dict[str, ValidationResult] = Field(default_factory=dict)  # candidate_id -> result
+    weakened_candidates: list[GeneralizationCandidate] = Field(default_factory=list)
+    equivalence_classes: list[list[str]] = Field(default_factory=list)  # theorem id groups
+    hypothesis_necessity: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+    budget_exhausted: bool = False

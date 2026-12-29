@@ -19,7 +19,10 @@ from theoseeker.core.models import GeneralizationCandidate
 _PROMPT_LEFTOVERS = re.compile(
     r"\b(as an ai|i cannot|i'm sorry|todo|tbd|lorem ipsum)\b", re.IGNORECASE
 )
-_MARKDOWN_LEFTOVERS = re.compile(r"(\*\*|##|\{|\}|```)")
+# Markdown artifacts in a *statement*: bold spans, headings, code fences. Braces
+# are deliberately not flagged: mathematical notation (sum_{k=1}^{n}, sets)
+# uses them. "a**b" (exponentiation) is not a bold span either.
+_MARKDOWN_LEFTOVERS = re.compile(r"(\*\*[^*\n]+\*\*|^#{1,6}\s|```)", re.MULTILINE)
 _QUANTIFIER_RE = re.compile(r"\b(for all|for every|for any|there exists|∀|∃)\b", re.IGNORECASE)
 
 
